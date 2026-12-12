@@ -456,20 +456,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
     <div id="adminPanel" hidden>
       <div class="tools">
-        <h2>Google Sheets Database API</h2>
+        <h2 id="panelTitle">Admin Panel</h2>
         <button type="button" class="ghost" id="btnLockAdmin">🔒 Lock Admin</button>
       </div>
-      <form class="box" id="sheetForm" autocomplete="off">
-        <label>Google Apps Script Web App URL
-          <input id="sheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
-        </label>
-        <div style="display:flex;gap:.5rem;align-items:center;">
-          <button class="btn" type="submit">Save & Sync</button>
-          <button type="button" class="ghost" id="btnSyncSheet">↻ Sync Now</button>
-          <button type="button" class="ghost" id="btnUnlinkSheet" style="color:var(--danger)">Unlink</button>
+
+      <div id="sheetSection">
+        <div class="tools">
+          <h2>Google Sheets Database API</h2>
         </div>
-        <div class="msg" id="sheetMsg" role="status"></div>
-      </form>
+        <form class="box" id="sheetForm" autocomplete="off">
+          <label>Google Apps Script Web App URL
+            <input id="sheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+          </label>
+          <div style="display:flex;gap:.5rem;align-items:center;">
+            <button class="btn" type="submit">Save & Sync</button>
+            <button type="button" class="ghost" id="btnSyncSheet">↻ Sync Now</button>
+            <button type="button" class="ghost" id="btnUnlinkSheet" style="color:var(--danger)">Unlink</button>
+          </div>
+          <div class="msg" id="sheetMsg" role="status"></div>
+        </form>
+      </div>
 
       <div class="tools" style="margin-top:2rem;">
         <h2 id="formTitle">Add a game</h2>
@@ -545,6 +551,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   // SHA-256 hash of the admin code. The placeholder below is replaced at deploy
   // time by the GitHub Actions workflow using the ADMIN_CODE repository secret.
   var ADMIN_HASH = '__ADMIN_CODE_HASH__';
+  // Second code: opens the admin panel without the Google Sheets API section.
+  var EDITOR_HASH = '__EDITOR_CODE_HASH__';
+  var adminRole = null; // null | 'full' | 'editor'
 
   async function sha256(str) {
     var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
@@ -783,7 +792,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     $('adminPanel').hidden = !adminUnlocked;
     if (!adminUnlocked) return;
 
-    if (S.sheetUrl && $('sheetUrlInput')) {
+    $('sheetSection').hidden = adminRole !== 'full';
+    $('panelTitle').textContent = adminRole === 'full' ? 'Admin Panel' : 'Editor Panel';
+
+    if (adminRole === 'full' && S.sheetUrl && $('sheetUrlInput')) {
       $('sheetUrlInput').value = S.sheetUrl;
     }
 
@@ -969,9 +981,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   $('adminUnlockForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var code = $('adminCodeInput').value.trim();
-    var ok = false;
-    try { ok = (await sha256(code)) === ADMIN_HASH; } catch (err) {}
-    if (ok) {
+    var role = null;
+    try {
+      var h = await sha256(code);
+      if (h === ADMIN_HASH) role = 'full';
+      else if (h === EDITOR_HASH) role = 'editor';
+    } catch (err) {}
+    if (role) {
+      adminRole = role;
       adminUnlocked = true;
       $('adminCodeInput').value = '';
       $('adminLockMsg').textContent = '';
@@ -984,11 +1001,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   $('btnLockAdmin').addEventListener('click', function () {
     adminUnlocked = false;
+    adminRole = null;
     renderManage();
   });
 
   $('sheetForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (adminRole !== 'full') return;
     var val = $('sheetUrlInput').value.trim();
     if (!val) return;
     S.sheetUrl = val;
@@ -999,6 +1018,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   });
 
   $('btnSyncSheet').addEventListener('click', function () {
+    if (adminRole !== 'full') return;
     if (!S.sheetUrl) {
       $('sheetMsg').className = 'msg err';
       $('sheetMsg').textContent = 'No Apps Script URL configured.';
@@ -1010,6 +1030,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   });
 
   $('btnUnlinkSheet').addEventListener('click', function () {
+    if (adminRole !== 'full') return;
     S.sheetUrl = '';
     save();
     if ($('sheetUrlInput')) $('sheetUrlInput').value = '';
