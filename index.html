@@ -17,10 +17,32 @@
   --accent-ink: #050507;
   --lcd: #4aa8ff;
   --danger: #ff6b72;
+  --hero-top: #121726;
+  --notice-bg: #0d1624;
+  --notice-edge: #1b314d;
+  --notice-ink: #b7d7f7;
+  --tile-w: 175px;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f4f5f8;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --card-hover: #eef0f6;
+  --edge: #d5d8e2;
+  --ink: #14151a;
+  --muted: #5d6072;
+  --accent: #14151a;
+  --accent-ink: #ffffff;
+  --danger: #d62839;
+  --hero-top: #dce6ff;
+  --notice-bg: #eaf2ff;
+  --notice-edge: #bcd3f5;
+  --notice-ink: #1d3b61;
+  color-scheme: light;
 }
 html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -76,7 +98,7 @@ nav a.tab.on {
 
 .hero {
   text-align: center;
-  background: radial-gradient(circle at top, #121726 0%, var(--panel) 70%);
+  background: radial-gradient(circle at top, var(--hero-top) 0%, var(--panel) 70%);
   border-bottom: 1px solid var(--edge);
   padding: 3.2rem 1rem 3rem;
 }
@@ -98,8 +120,8 @@ nav a.tab.on {
   font: 700 1.2rem/1 ui-monospace, Consolas, monospace;
   letter-spacing: .25em;
   color: var(--lcd);
-  background: #081522;
-  border: 1px solid #16334f;
+  background: color-mix(in srgb, var(--lcd) 12%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--lcd) 35%, var(--bg));
   padding: .3rem .25rem .3rem .55rem;
   border-radius: 4px;
 }
@@ -109,7 +131,7 @@ nav a.tab.on {
 .grid { display: flex; flex-wrap: wrap; gap: 1rem; }
 
 .tile {
-  width: 175px;
+  width: var(--tile-w);
   padding: 0;
   background: var(--card);
   border: 1px solid var(--edge);
@@ -122,6 +144,14 @@ nav a.tab.on {
   flex-direction: column;
   transition: transform .12s ease, border-color .15s ease, background .15s ease;
 }
+.tile.fade {
+  opacity: 0;
+  animation: tileIn .4s ease-out both;
+}
+@keyframes tileIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tile.fade { animation: none; opacity: 1; }
+}
 .tile:hover {
   border-color: var(--lcd);
   background: var(--card-hover);
@@ -132,7 +162,7 @@ nav a.tab.on {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100px;
+  height: calc(var(--tile-w) * .57);
   width: 100%;
   font-size: 2.3rem;
   font-weight: 800;
@@ -243,7 +273,7 @@ textarea { min-height: 11rem; font: 13px/1.4 ui-monospace, Consolas, monospace; 
   right: -360px;
   width: 360px;
   height: 100vh;
-  background: #111116;
+  background: var(--panel);
   border-left: 1px solid var(--edge);
   z-index: 10000;
   flex-direction: column;
@@ -264,7 +294,7 @@ textarea { min-height: 11rem; font: 13px/1.4 ui-monospace, Consolas, monospace; 
 }
 .chat-channels {
   display: flex;
-  background: #09090c;
+  background: var(--bg);
   padding: .5rem;
   gap: .4rem;
   border-bottom: 1px solid var(--edge);
@@ -356,10 +386,10 @@ textarea { min-height: 11rem; font: 13px/1.4 ui-monospace, Consolas, monospace; 
   justify-content: space-between;
   gap: .75rem;
   padding: .4rem 1rem;
-  background: #0d1624;
-  border-bottom: 1px solid #1b314d;
+  background: var(--notice-bg);
+  border-bottom: 1px solid var(--notice-edge);
   font-size: .8rem;
-  color: #b7d7f7;
+  color: var(--notice-ink);
 }
 .embed-notice a { color: var(--lcd); font-weight: 600; }
 #frameWrap {
@@ -376,6 +406,50 @@ textarea { min-height: 11rem; font: 13px/1.4 ui-monospace, Consolas, monospace; 
   background: #fff;
 }
 
+html.no-badges .tile .badge { display: none; }
+html.no-visits .visits { display: none; }
+
+/* Settings */
+.set-group { margin-bottom: 2rem; }
+.set-group h3 { margin: 0 0 .2rem; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .85rem 0;
+  border-bottom: 1px solid var(--edge);
+}
+.set-row b { display: block; font-size: .95rem; }
+.set-row small { display: block; color: var(--muted); font-size: .8rem; margin-top: .15rem; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; flex-shrink: 0; }
+.seg button { background: var(--card); border: 0; padding: .4rem .8rem; font-size: .85rem; color: var(--ink); display: inline-flex; align-items: center; }
+.seg button + button { border-left: 1px solid var(--edge); }
+.seg button:hover { background: var(--card-hover); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.seg .dot { width: 10px; height: 10px; border-radius: 50%; margin-right: .4rem; display: inline-block; }
+input.sw {
+  appearance: none; -webkit-appearance: none;
+  width: 42px; height: 24px; padding: 0; flex-shrink: 0;
+  border-radius: 999px; background: var(--edge); border: 0;
+  position: relative; cursor: pointer; transition: background .15s;
+}
+input.sw::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--ink); transition: transform .15s;
+}
+input.sw:checked { background: var(--lcd); }
+input.sw:checked::after { transform: translateX(18px); background: #fff; }
+select {
+  background: var(--card); color: var(--ink); border: 1px solid var(--edge);
+  border-radius: 6px; padding: .45rem .6rem; font: inherit; font-size: .85rem;
+}
+.set-sub { display: grid; gap: .6rem; padding: .85rem 0 .4rem 1rem; border-left: 2px solid var(--edge); margin: .4rem 0 0 .3rem; }
+.set-sub .set-row { border: 0; padding: .1rem 0; }
+.set-sub input[type=text], .set-sub input[type=url] { max-width: 16rem; }
+.set-actions { display: flex; flex-wrap: wrap; gap: .6rem; padding-top: .85rem; }
+
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--lcd);
   outline-offset: 2px;
@@ -388,8 +462,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   <a class="tab" href="#home" data-v="home">🏠 Home</a>
   <a class="tab" href="#library" data-v="library">🔍 Library</a>
   <a class="tab" href="#admin" data-v="admin">➕ Admin</a>
-  <a class="tab" href="#code" data-v="code">⚙️ Manual Code</a>
+  <a class="tab" href="#code" data-v="code">💻 Manual Code</a>
   <a class="tab" href="#chat" data-v="chat">💬 AI Chat</a>
+  <a class="tab" href="#settings" data-v="settings">⚙️ Settings</a>
   <button type="button" class="ghost" id="openChatDrawerBtn" style="margin-left:auto; display:none;" hidden>💬 Community Chat</button>
 </nav>
 
@@ -526,6 +601,104 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   </div>
 </section>
 
+<section class="view" id="v-settings">
+  <div class="section" style="max-width:760px">
+    <h2>Settings</h2>
+
+    <div class="set-group">
+      <h3>Appearance</h3>
+      <div class="set-row">
+        <div><b>Theme</b><small>Auto follows your device.</small></div>
+        <div class="seg" data-set="theme">
+          <button type="button" data-val="dark">Dark</button>
+          <button type="button" data-val="light">Light</button>
+          <button type="button" data-val="auto">Auto</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div><b>Accent color</b><small>Highlights, counters and switches.</small></div>
+        <div class="seg" data-set="accent">
+          <button type="button" data-val="blue"><span class="dot" style="background:#4aa8ff"></span>Blue</button>
+          <button type="button" data-val="green"><span class="dot" style="background:#3ddc84"></span>Green</button>
+          <button type="button" data-val="purple"><span class="dot" style="background:#a78bfa"></span>Purple</button>
+          <button type="button" data-val="pink"><span class="dot" style="background:#ff6fb1"></span>Pink</button>
+          <button type="button" data-val="orange"><span class="dot" style="background:#ffa94d"></span>Orange</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div><b>Game tile size</b></div>
+        <div class="seg" data-set="tileSize">
+          <button type="button" data-val="s">Small</button>
+          <button type="button" data-val="m">Medium</button>
+          <button type="button" data-val="l">Large</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div><b>Show WEB / HTML badges</b></div>
+        <input type="checkbox" class="sw" data-set="showBadges" aria-label="Show badges">
+      </div>
+      <div class="set-row">
+        <div><b>Show visit counter</b></div>
+        <input type="checkbox" class="sw" data-set="showVisits" aria-label="Show visit counter">
+      </div>
+    </div>
+
+    <div class="set-group">
+      <h3>Animations</h3>
+      <div class="set-row">
+        <div><b>Fade-in animation</b><small>Games fade in one by one. Turn off for instant loading.</small></div>
+        <input type="checkbox" class="sw" data-set="anim" aria-label="Fade-in animation">
+      </div>
+      <div class="set-row">
+        <div><b>Fade speed</b><small>Delay between each game.</small></div>
+        <div class="seg" data-set="speed">
+          <button type="button" data-val="50">Fast</button>
+          <button type="button" data-val="100">Normal</button>
+          <button type="button" data-val="200">Slow</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <h3>Library</h3>
+      <div class="set-row">
+        <div><b>Sort games</b></div>
+        <div class="seg" data-set="sort">
+          <button type="button" data-val="default">Newest</button>
+          <button type="button" data-val="az">A–Z</button>
+          <button type="button" data-val="za">Z–A</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <h3>Safety</h3>
+      <div class="set-row">
+        <div><b>Panic key</b><small>Press a key to jump to another site instantly. Click outside the game first if it has focus.</small></div>
+        <input type="checkbox" class="sw" data-set="panicOn" aria-label="Panic key">
+      </div>
+      <div class="set-sub" id="panicOpts" hidden>
+        <div class="set-row"><span>Key</span><button type="button" class="ghost" id="panicKeyBtn"></button></div>
+        <div class="set-row"><span>Go to</span><input id="panicUrl" type="url" inputmode="url" placeholder="https://classroom.google.com"></div>
+      </div>
+      <div class="set-row">
+        <div><b>Confirm before leaving</b><small>Asks before closing or reloading the tab.</small></div>
+        <input type="checkbox" class="sw" data-set="confirmLeave" aria-label="Confirm before leaving">
+      </div>
+    </div>
+
+    <div class="set-group">
+      <h3>Data</h3>
+      <div class="set-actions">
+        <button type="button" class="ghost" id="btnClearRecent">Clear recently played</button>
+        <button type="button" class="ghost" id="btnResetSettings">Reset settings</button>
+        <button type="button" class="ghost" id="btnResetAll" style="color:var(--danger)">Reset all site data</button>
+      </div>
+      <div class="msg" id="dataMsg" role="status"></div>
+    </div>
+  </div>
+</section>
+
 <section class="view" id="v-play">
   <div class="playbar">
     <div class="playbar-left">
@@ -570,6 +743,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     sheetUrl: 'https://script.google.com/macros/s/AKfycbyGr6_KsVHcJkaczLQPvZCG9gzWijb-Fm-GayySVudAdqTezbVfv4Qk7N1BvVXLEGNx/exec' 
   };
   var playing = null;
+  var DEFAULTS = {
+    theme: 'dark', accent: 'blue', tileSize: 'm', showBadges: true, showVisits: true,
+    anim: true, speed: 100, sort: 'default',
+    panicOn: false, panicKey: '`', panicUrl: 'https://classroom.google.com',
+    confirmLeave: false
+  };
+  S.settings = Object.assign({}, DEFAULTS);
   var chatPollTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -688,6 +868,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         S.recent = Array.isArray(r.recent) ? r.recent : [];
         S.visits = +r.visits || 0;
         if (r.sheetUrl !== undefined) S.sheetUrl = r.sheetUrl;
+        S.settings = Object.assign({}, DEFAULTS, r.settings || {});
+        delete S.settings.cloak;
       } else {
         seedDefaults();
       }
@@ -737,10 +919,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     save();
   }
 
-  function tile(g) {
+  var MAX_STAGGERED = 24; // tiles past this all share the last delay, so big libraries stay fast
+
+  function tile(g, i) {
     var el = document.createElement('button');
     el.type = 'button';
-    el.className = 'tile';
+    el.className = 'tile' + (S.settings.anim ? ' fade' : '');
+    if (S.settings.anim) el.style.animationDelay = (Math.min(i || 0, MAX_STAGGERED) * (+S.settings.speed || 100)) + 'ms';
 
     var art = document.createElement('span');
     art.className = 'art';
@@ -770,7 +955,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     var box = $('recent');
     box.textContent = '';
     var items = S.recent.map(byId).filter(Boolean);
-    items.forEach(function (g) { box.appendChild(tile(g)); });
+    var frag = document.createDocumentFragment();
+    items.forEach(function (g, i) { frag.appendChild(tile(g, i)); });
+    box.appendChild(frag);
     $('recentEmpty').hidden = items.length > 0;
     $('visits').textContent = String(S.visits).padStart(3, '0');
   }
@@ -780,7 +967,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     var box = $('libGrid');
     box.textContent = '';
     var shown = S.games.filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) !== -1; });
-    shown.forEach(function (g) { box.appendChild(tile(g)); });
+    if (S.settings.sort === 'az') shown.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    else if (S.settings.sort === 'za') shown.sort(function (a, b) { return b.name.localeCompare(a.name); });
+    var frag = document.createDocumentFragment();
+    shown.forEach(function (g, i) { frag.appendChild(tile(g, i)); });
+    box.appendChild(frag);
     $('libCount').textContent = S.games.length === 1 ? '1 game' : S.games.length + ' games';
     var e = $('libEmpty');
     e.hidden = shown.length > 0;
@@ -886,7 +1077,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     wrap.appendChild(f);
   }
 
-  var views = ['home', 'library', 'admin', 'code', 'chat', 'play'];
+  var views = ['home', 'library', 'admin', 'code', 'chat', 'settings', 'play'];
   function navigate(v, gameId) {
     if (views.indexOf(v) === -1) v = 'home';
 
@@ -920,6 +1111,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (v === 'library') renderLibrary();
     if (v === 'admin') renderManage();
     if (v === 'play') mountPlayer();
+    if (v === 'settings') syncSettingsUI();
     window.scrollTo(0, 0);
   }
 
@@ -1134,14 +1326,130 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     chatBox.scrollTop = chatBox.scrollHeight;
   });
 
+  // ---------- Settings ----------
+  var ACCENTS = {
+    blue: ['#4aa8ff', '#1769c9'], green: ['#3ddc84', '#0d8a45'], purple: ['#a78bfa', '#6d3fd6'],
+    pink: ['#ff6fb1', '#c4186b'], orange: ['#ffa94d', '#c46200']
+  };
+  var TILE_W = { s: '140px', m: '175px', l: '220px' };
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var capturingKey = false;
+
+  function applySettings() {
+    var st = S.settings, root = document.documentElement;
+    var theme = st.theme === 'auto' ? (mq && !mq.matches ? 'light' : 'dark') : st.theme;
+    root.setAttribute('data-theme', theme);
+    var pal = ACCENTS[st.accent] || ACCENTS.blue;
+    root.style.setProperty('--lcd', pal[theme === 'light' ? 1 : 0]);
+    root.style.setProperty('--tile-w', TILE_W[st.tileSize] || TILE_W.m);
+    root.classList.toggle('no-badges', !st.showBadges);
+    root.classList.toggle('no-visits', !st.showVisits);
+
+  }
+
+  function keyLabel(k) { return k === ' ' ? 'Space' : k; }
+
+  function syncSettingsUI() {
+    document.querySelectorAll('.seg[data-set]').forEach(function (seg) {
+      var cur = String(S.settings[seg.dataset.set]);
+      seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.val === cur); });
+    });
+    document.querySelectorAll('input.sw[data-set]').forEach(function (cb) { cb.checked = !!S.settings[cb.dataset.set]; });
+    $('panicKeyBtn').textContent = capturingKey ? 'Press a key… (Esc to cancel)' : keyLabel(S.settings.panicKey);
+    $('panicUrl').value = S.settings.panicUrl;
+    $('panicOpts').hidden = !S.settings.panicOn;
+  }
+
+  function setSetting(key, val) {
+    S.settings[key] = val;
+    save();
+    applySettings();
+    syncSettingsUI();
+  }
+
+  document.querySelectorAll('.seg[data-set] button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.val;
+      setSetting(b.parentNode.dataset.set, /^\d+$/.test(v) ? +v : v);
+    });
+  });
+  document.querySelectorAll('input.sw[data-set]').forEach(function (cb) {
+    cb.addEventListener('change', function () { setSetting(cb.dataset.set, cb.checked); });
+  });
+
+  $('panicKeyBtn').addEventListener('click', function () {
+    capturingKey = true;
+    syncSettingsUI();
+  });
+  $('panicUrl').addEventListener('change', function () {
+    var u = cleanUrl(this.value);
+    if (u) { S.settings.panicUrl = u; save(); }
+    syncSettingsUI();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (capturingKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      capturingKey = false;
+      if (e.key !== 'Escape') { S.settings.panicKey = e.key; save(); }
+      syncSettingsUI();
+      return;
+    }
+    if (!S.settings.panicOn || e.key !== S.settings.panicKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    location.replace(S.settings.panicUrl);
+  }, true);
+
+  window.addEventListener('beforeunload', function (e) {
+    if (S.settings.confirmLeave) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  if (mq && mq.addEventListener) {
+    mq.addEventListener('change', function () { if (S.settings.theme === 'auto') applySettings(); });
+  }
+
+  $('btnClearRecent').addEventListener('click', function () {
+    S.recent = [];
+    save();
+    $('dataMsg').textContent = 'Recently played cleared.';
+  });
+  $('btnResetSettings').addEventListener('click', function () {
+    S.settings = Object.assign({}, DEFAULTS);
+    save();
+    applySettings();
+    syncSettingsUI();
+    $('dataMsg').textContent = 'Settings reset to defaults.';
+  });
+  $('btnResetAll').addEventListener('click', function () {
+    if (!confirm('Reset ALL site data (games, recents, visits, settings) on this device?')) return;
+    try { localStorage.removeItem(K); } catch (e) {}
+    location.reload();
+  });
+
   $('btnReload').addEventListener('click', function () {
     if (playing) mountPlayer();
   });
 
-  $('filter').addEventListener('input', renderLibrary);
+  // Remove the animation once it finishes so tiles don't keep extra layers around
+  ['recent', 'libGrid'].forEach(function (id) {
+    $(id).addEventListener('animationend', function (e) {
+      if (e.target.classList) e.target.classList.remove('fade');
+    });
+  });
+
+  // Debounce search so fast typing doesn't re-render (and re-animate) on every keystroke
+  var filterTimer = null;
+  $('filter').addEventListener('input', function () {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(renderLibrary, 120);
+  });
   window.addEventListener('hashchange', routeFromHash);
 
   load();
+  applySettings();
   S.visits++;
   save();
   routeFromHash();
