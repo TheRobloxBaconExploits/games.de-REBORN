@@ -541,7 +541,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 <script>
 (function () {
   var K = 'gamesde-reborn-v3';
-  var ADMIN_CODE = 'jamerreborn777';
+
+  // SHA-256 hash of the admin code. The placeholder below is replaced at deploy
+  // time by the GitHub Actions workflow using the ADMIN_CODE repository secret.
+  var ADMIN_HASH = '__ADMIN_CODE_HASH__';
+
+  async function sha256(str) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf))
+      .map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
   var adminUnlocked = false;
   var CHAT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzbKPygTkMmqJo4LYB03wCP_0tdB-QPJ6tDElh6HN_Y9A2VBLMTnfb2wv1YvsRWNfvlKg/exec';
   var S = { 
@@ -956,10 +966,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     return String(str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   }
 
-  $('adminUnlockForm').addEventListener('submit', function (e) {
+  $('adminUnlockForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var code = $('adminCodeInput').value.trim();
-    if (code === ADMIN_CODE) {
+    var ok = false;
+    try { ok = (await sha256(code)) === ADMIN_HASH; } catch (err) {}
+    if (ok) {
       adminUnlocked = true;
       $('adminCodeInput').value = '';
       $('adminLockMsg').textContent = '';
