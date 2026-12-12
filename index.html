@@ -267,21 +267,27 @@ textarea { min-height: 11rem; font: 13px/1.4 ui-monospace, Consolas, monospace; 
 
 /* Discord-style Community Chat Sidebar Overlay (Hidden for now) */
 #chatDrawer {
-  display: none;
+  display: flex;
+  visibility: hidden;
   position: fixed;
   top: 0;
-  right: -360px;
+  right: 0;
+  transform: translateX(105%);
   width: 360px;
+  max-width: 100vw;
   height: 100vh;
+  height: 100dvh;
   background: var(--panel);
   border-left: 1px solid var(--edge);
   z-index: 10000;
   flex-direction: column;
-  transition: right .25s ease;
+  transition: transform .25s ease, visibility 0s .25s;
   box-shadow: -8px 0 30px rgba(0,0,0,0.6);
 }
 #chatDrawer.open {
-  right: 0;
+  transform: none;
+  visibility: visible;
+  transition: transform .25s ease, visibility 0s;
 }
 .chat-drawer-header {
   display: flex;
@@ -355,6 +361,7 @@ textarea { min-height: 11rem; font: 13px/1.4 ui-monospace, Consolas, monospace; 
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
 }
 .playbar {
@@ -406,6 +413,35 @@ textarea { min-height: 11rem; font: 13px/1.4 ui-monospace, Consolas, monospace; 
   background: #fff;
 }
 
+.tile .badge { z-index: 1; }
+.tile .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile .fav {
+  position: absolute; top: 6px; left: 6px; z-index: 2;
+  width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(0,0,0,.55); color: #ddd;
+  font-size: .95rem; line-height: 1; opacity: 0; transition: opacity .12s, color .12s; cursor: pointer;
+}
+.tile:hover .fav, .tile .fav.on, .tile .fav:focus-visible { opacity: 1; }
+.tile .fav.on { color: #ffd54a; }
+@media (hover: none) { .tile .fav { opacity: 1; } }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.4rem 0 1.2rem; }
+.chip { background: var(--card); border: 1px solid var(--edge); border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; color: var(--ink); }
+.chip:hover { border-color: var(--lcd); }
+.chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.home-block { margin-bottom: 2rem; }
+.loader { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: var(--bg); text-align: center; padding: 1rem; }
+.loader p { margin: 0; color: var(--muted); max-width: 28rem; }
+.loader .acts { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+.spin { width: 38px; height: 38px; border: 4px solid var(--edge); border-top-color: var(--lcd); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.admin-block { margin-top: 2.2rem; }
+textarea.short { min-height: 6rem; }
+.row .ok { color: #3ddc84; }
+.row .bad { color: var(--danger); }
+kbd { background: var(--card); border: 1px solid var(--edge); border-radius: 4px; padding: .1rem .5rem; font: 600 .85rem ui-monospace, Consolas, monospace; }
+.req-box { margin-top: 2rem; border-top: 1px solid var(--edge); padding-top: 1rem; }
+.req-box summary { cursor: pointer; color: var(--muted); }
+.req-box form { margin: 1rem 0 0; }
 html.no-badges .tile .badge { display: none; }
 html.no-visits .visits { display: none; }
 
@@ -450,6 +486,24 @@ select {
 .set-sub input[type=text], .set-sub input[type=url] { max-width: 16rem; }
 .set-actions { display: flex; flex-wrap: wrap; gap: .6rem; padding-top: .85rem; }
 
+@media (max-width: 640px) {
+  nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  nav a.tab, nav .ghost, .brand { white-space: nowrap; flex-shrink: 0; }
+  .section { padding: 1rem .85rem 2.5rem; }
+  .hero { padding: 2.2rem 1rem 2rem; }
+  .grid { gap: .6rem; }
+  .tile { width: calc(50% - .3rem); }
+  .tile .art { height: 92px; }
+  .tools input { max-width: none; }
+  .set-row { flex-wrap: wrap; }
+  .playbar { padding: .45rem .6rem; }
+  #playName { display: none; }
+  .embed-notice { flex-direction: column; align-items: flex-start; }
+  input, textarea, select { font-size: 16px; }
+  #chatDrawer { width: 100vw; }
+}
+@media (pointer: coarse) { .ghost, .seg button, .chip { min-height: 40px; } button, a { touch-action: manipulation; } }
+
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--lcd);
   outline-offset: 2px;
@@ -465,18 +519,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   <a class="tab" href="#code" data-v="code">💻 Manual Code</a>
   <a class="tab" href="#chat" data-v="chat">💬 AI Chat</a>
   <a class="tab" href="#settings" data-v="settings">⚙️ Settings</a>
-  <button type="button" class="ghost" id="openChatDrawerBtn" style="margin-left:auto; display:none;" hidden>💬 Community Chat</button>
+  <button type="button" class="ghost" id="btnRandom" style="margin-left:auto;">🎲 Random</button>
+  <button type="button" class="ghost" id="openChatDrawerBtn">🗨️ Community</button>
 </nav>
 
-<!-- Discord-style Community Chat Drawer (Hidden for now) -->
-<div id="chatDrawer" hidden>
+<div id="chatDrawer" aria-label="Community chat">
   <div class="chat-drawer-header">
-    <span># community-chat</span>
+    <span># general</span>
     <button type="button" class="ghost" id="closeChatDrawerBtn" style="padding:.2rem .5rem;">✕</button>
-  </div>
-  <div class="chat-channels">
-    <button type="button" class="ch-btn active"># general</button>
-    <button type="button" class="ch-btn"># game-talk</button>
   </div>
   <div class="chat-messages-area" id="communityMessages">
     <div class="chat-msg-item">
@@ -490,6 +540,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <input id="chatText" type="text" placeholder="Message #general..." maxlength="250" required style="flex:1; padding:.4rem .6rem; font-size:.85rem;">
       <button class="btn" type="submit" style="padding:.4rem .8rem; font-size:.85rem;">Send</button>
     </div>
+    <div class="msg err" id="chatErr" role="status" style="min-height:0"></div>
   </form>
 </div>
 
@@ -499,8 +550,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     <div class="visits">Your visits <span class="lcd" id="visits">000</span></div>
   </div>
   <div class="section">
-    <h2>Recently Played</h2>
-    <div class="grid" id="recent"></div>
+    <div class="home-block" id="homeFav" hidden><h2>★ Favorites</h2><div class="grid" id="favGrid"></div></div>
+    <div class="home-block" id="homeRecent" hidden><h2>Recently Played</h2><div class="grid" id="recent"></div></div>
+    <div class="home-block" id="homeTop" hidden><h2>Most Played</h2><div class="grid" id="topGrid"></div></div>
+    <div class="home-block" id="homeNew" hidden><h2>New</h2><div class="grid" id="newGrid"></div></div>
     <p class="empty" id="recentEmpty" hidden>Nothing played yet. Add games in Admin, then open them from Library.</p>
   </div>
 </section>
@@ -511,8 +564,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <h2 id="libCount">Library</h2>
       <input id="filter" type="search" placeholder="Filter games..." aria-label="Filter games">
     </div>
+    <div class="chips" id="chips"></div>
     <div class="grid" id="libGrid"></div>
     <p class="empty" id="libEmpty" hidden></p>
+    <details class="req-box" id="reqBox">
+      <summary>Can't find a game? Request it</summary>
+      <form class="box" id="reqForm" autocomplete="off">
+        <label>Game name<input id="rName" required maxlength="60"></label>
+        <label>Link (optional)<input id="rUrl" inputmode="url" maxlength="300"></label>
+        <input id="rWebsite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+        <button class="btn" type="submit">Send request</button>
+        <div class="msg" id="reqMsg" role="status"></div>
+      </form>
+    </details>
   </div>
 </section>
 
@@ -559,14 +623,53 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <input type="hidden" id="editId">
         <label>Game name<input id="aName" required maxlength="60" placeholder="Deadshot.io"></label>
         <label>Link<input id="aUrl" required inputmode="url" placeholder="example.com/game"></label>
+        <label>Tags (comma-separated, optional)<input id="aTags" maxlength="80" placeholder="shooter, multiplayer"></label>
+        <label>Thumbnail image URL (optional)<input id="aThumb" inputmode="url" placeholder="example.com/image.png"></label>
         <div style="display:flex;gap:.5rem;">
           <button class="btn" type="submit" id="saveGameBtn">Add game</button>
           <button type="button" class="ghost" id="cancelEditBtn" hidden>Cancel Edit</button>
         </div>
         <div class="msg" id="aMsg" role="status"></div>
       </form>
-      <h2>Manage games</h2>
+      <div class="tools">
+        <h2>Manage games</h2>
+        <button type="button" class="ghost" id="btnCheckLinks">🔗 Check links</button>
+      </div>
+      <div class="msg" id="checkMsg" role="status"></div>
       <div class="rows" id="manage"></div>
+
+      <div class="admin-block">
+        <h2>Bulk import</h2>
+        <form class="box" id="bulkForm" autocomplete="off">
+          <label>One game per line: Name | URL | tags (optional) | thumbnail URL (optional)
+            <textarea id="bulkText" class="short" spellcheck="false" placeholder="Slope | slope-game.github.io/slope | racing, 3d"></textarea>
+          </label>
+          <button class="btn" type="submit">Import games</button>
+          <div class="msg" id="bulkMsg" role="status"></div>
+        </form>
+      </div>
+
+      <div class="admin-block">
+        <h2>Backup</h2>
+        <div class="set-actions" style="padding-top:0">
+          <button type="button" class="ghost" id="btnExport">⬇ Export games</button>
+          <button type="button" class="ghost" id="btnImportPick">⬆ Import backup</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+        <div class="msg" id="backupMsg" role="status"></div>
+      </div>
+
+      <div class="admin-block">
+        <div class="tools"><h2>Game requests</h2><button type="button" class="ghost" id="btnLoadReqs">↻ Refresh</button></div>
+        <div class="rows" id="reqList"></div>
+        <div class="msg" id="reqAdminMsg" role="status"></div>
+      </div>
+
+      <div class="admin-block">
+        <div class="tools"><h2>Chat moderation</h2><button type="button" class="ghost" id="btnLoadChat">↻ Load messages</button></div>
+        <div class="rows" id="modList"></div>
+        <div class="msg" id="modMsg" role="status"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -587,7 +690,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 </section>
 
 <section class="view" id="v-chat">
-  <div class="section" style="max-width:800px; display:flex; flex-direction:column; height:calc(100vh - 5rem);">
+  <div class="section" style="max-width:800px; display:flex; flex-direction:column; height:calc(100vh - 5rem); height:calc(100dvh - 5rem);">
     <h2>AI Game Assistant</h2>
     <div id="chatMessages" style="flex:1; background:var(--card); border:1px solid var(--edge); border-radius:8px; padding:1rem; overflow-y:auto; margin-bottom:1rem; display:flex; flex-direction:column; gap:.8rem;">
       <div style="align-self:flex-start; background:var(--panel); border:1px solid var(--edge); padding:.6rem 1rem; border-radius:8px; max-width:85%;">
@@ -688,6 +791,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     </div>
 
     <div class="set-group">
+      <h3>Profile code</h3>
+      <p class="empty" style="margin:.6rem 0">Moves your favorites, play counts and settings to another device. Generate a code here, then paste it on the other device.</p>
+      <div class="set-actions" style="padding-top:0">
+        <button type="button" class="ghost" id="btnMakeCode">Generate my code</button>
+        <button type="button" class="ghost" id="btnCopyCode">Copy</button>
+        <button type="button" class="ghost" id="btnApplyCode">Apply pasted code</button>
+      </div>
+      <textarea id="profileCode" class="short" spellcheck="false" placeholder="Your code appears here, or paste a code to import" style="margin-top:.6rem"></textarea>
+      <div class="msg" id="codeMsg" role="status"></div>
+    </div>
+
+    <div class="set-group">
+      <h3>Keyboard shortcuts</h3>
+      <div class="set-row"><span>Focus search</span><kbd>/</kbd></div>
+      <div class="set-row"><span>Random game</span><kbd>R</kbd></div>
+      <div class="set-row"><span>Back to Library from a game</span><kbd>Esc</kbd></div>
+    </div>
+
+    <div class="set-group">
       <h3>Data</h3>
       <div class="set-actions">
         <button type="button" class="ghost" id="btnClearRecent">Clear recently played</button>
@@ -707,6 +829,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <strong id="playName"></strong>
     </div>
     <div class="playbar-right">
+      <button type="button" class="ghost" id="btnMute" title="Mute game audio" hidden>🔊 Mute</button>
       <button type="button" class="ghost" id="btnReload" title="Reload game">↻ Reload</button>
     </div>
   </div>
@@ -750,6 +873,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     confirmLeave: false
   };
   S.settings = Object.assign({}, DEFAULTS);
+  S.fav = [];          // favorite game ids
+  S.plays = {};        // game id -> play count
+  S.firstSeen = {};    // game id -> timestamp first seen (0 = existed before tracking)
+  S.syncedOnce = false;
+  S.chatName = '';
+  var adminCode = '';  // the code typed at unlock, sent to Apps Script so the server can verify it
   var chatPollTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -765,6 +894,37 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     save();
   }
 
+  function gid(name, url) {
+    var str = name + '|' + url, h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+    return 'g' + h.toString(36);
+  }
+  function parseTags(v) {
+    var list = Array.isArray(v) ? v : String(v || '').split(',');
+    var out = [];
+    list.forEach(function (t) {
+      t = String(t).trim().toLowerCase().slice(0, 24);
+      if (t && out.indexOf(t) === -1) out.push(t);
+    });
+    return out.slice(0, 8);
+  }
+  function trackNew() {
+    var now = Date.now();
+    if (!S.syncedOnce) {
+      S.games.forEach(function (g) { S.firstSeen[g.id] = 0; });
+      S.syncedOnce = true;
+      return;
+    }
+    S.games.forEach(function (g) { if (!(g.id in S.firstSeen)) S.firstSeen[g.id] = now; });
+  }
+  function migrateId(oldId, newId) {
+    if (oldId === newId) return;
+    S.recent = S.recent.map(function (x) { return x === oldId ? newId : x; });
+    S.fav = S.fav.map(function (x) { return x === oldId ? newId : x; });
+    if (S.plays[oldId]) { S.plays[newId] = S.plays[oldId]; delete S.plays[oldId]; }
+    if (oldId in S.firstSeen) { S.firstSeen[newId] = S.firstSeen[oldId]; delete S.firstSeen[oldId]; }
+  }
+
   function syncFromGoogleSheet(silent) {
     if (!S.sheetUrl) return;
     fetch(S.sheetUrl)
@@ -774,17 +934,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       })
       .then(function (data) {
         if (Array.isArray(data)) {
-          var remoteGames = data.map(function(item, idx) {
-            return {
-              id: 'sheet-' + idx + '-' + Math.random().toString(36).slice(2, 6),
-              type: 'url',
-              name: String(item.name || '').trim(),
-              url: cleanUrl(String(item.url || ''))
-            };
-          }).filter(function(g) { return g.name && g.url; });
+          var seen = {};
+          var remoteGames = [];
+          data.forEach(function (item) {
+            var name = String(item.name || '').trim();
+            var url = cleanUrl(String(item.url || ''));
+            if (!name || !url) return;
+            var id = gid(name, url);
+            if (seen[id]) return;
+            seen[id] = 1;
+            remoteGames.push({ id: id, type: 'url', name: name, url: url, tags: parseTags(item.tags), thumb: cleanUrl(String(item.thumb || '')) || '' });
+          });
 
           var codeGames = S.games.filter(function(g) { return g.type === 'code'; });
           S.games = codeGames.concat(remoteGames);
+          trackNew();
           save();
         }
         if (!silent && $('sheetMsg')) {
@@ -806,25 +970,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (!S.sheetUrl) return;
     var urlGames = S.games
       .filter(function(g) { return g.type === 'url'; })
-      .map(function(g) { return { name: g.name, url: g.url }; });
+      .map(function(g) { return { name: g.name, url: g.url, tags: (g.tags || []).join(', '), thumb: g.thumb || '' }; });
 
     fetch(S.sheetUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(urlGames)
+      body: JSON.stringify({ code: adminCode, games: urlGames })
     })
     .then(function(res) { return res.json(); })
     .then(function(result) {
+      if (result && result.error) throw new Error(result.error);
       if ($('sheetMsg')) {
         $('sheetMsg').className = 'msg';
         $('sheetMsg').textContent = 'Sheet updated successfully!';
       }
     })
     .catch(function(err) {
-      if ($('sheetMsg')) {
-        $('sheetMsg').className = 'msg err';
-        $('sheetMsg').textContent = 'Error writing to Google Sheet.';
-      }
+      var m = 'Error writing to Google Sheet' + (err && err.message ? ' (' + err.message + ')' : '') + '.';
+      if ($('sheetMsg')) { $('sheetMsg').className = 'msg err'; $('sheetMsg').textContent = m; }
+      if ($('aMsg')) { $('aMsg').className = 'msg err'; $('aMsg').textContent = m; }
     });
   }
 
@@ -870,6 +1034,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         if (r.sheetUrl !== undefined) S.sheetUrl = r.sheetUrl;
         S.settings = Object.assign({}, DEFAULTS, r.settings || {});
         delete S.settings.cloak;
+        S.fav = Array.isArray(r.fav) ? r.fav : [];
+        S.plays = (r.plays && typeof r.plays === 'object') ? r.plays : {};
+        S.firstSeen = (r.firstSeen && typeof r.firstSeen === 'object') ? r.firstSeen : {};
+        S.syncedOnce = !!r.syncedOnce;
+        S.chatName = typeof r.chatName === 'string' ? r.chatName : '';
+        S.games.forEach(function (g) { if (!Array.isArray(g.tags)) g.tags = []; if (typeof g.thumb !== 'string') g.thumb = ''; });
       } else {
         seedDefaults();
       }
@@ -914,8 +1084,23 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     return (w.length > 1 ? w[0][0] + w[1][0] : n.trim().slice(0, 2)).toUpperCase();
   }
 
+  var libState = { tag: null, scroll: 0 };
+
+  function isFav(id) { return S.fav.indexOf(id) !== -1; }
+  function toggleFav(id) {
+    var i = S.fav.indexOf(id);
+    if (i === -1) S.fav.unshift(id); else S.fav.splice(i, 1);
+    save();
+    return i === -1;
+  }
+  function isNew(g) {
+    var t = S.firstSeen[g.id];
+    return t > 0 && Date.now() - t < 7 * 864e5 && !S.plays[g.id];
+  }
+
   function touch(id) {
     S.recent = [id].concat(S.recent.filter(function (x) { return x !== id; })).slice(0, 14);
+    S.plays[id] = (S.plays[id] || 0) + 1;
     save();
   }
 
@@ -932,10 +1117,38 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     art.style.background = 'hsl(' + hue(g.name) + ' 45% 26%)';
     art.textContent = initials(g.name);
 
+    if (g.thumb) {
+      var img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', function () { img.remove(); });
+      img.src = g.thumb;
+      art.appendChild(img);
+    }
+
     var badge = document.createElement('span');
     badge.className = 'badge';
-    badge.textContent = g.type === 'url' ? 'WEB' : 'HTML';
+    badge.textContent = (isNew(g) ? 'NEW · ' : '') + (g.type === 'url' ? 'WEB' : 'HTML');
     art.appendChild(badge);
+
+    var fav = document.createElement('span');
+    fav.className = 'fav' + (isFav(g.id) ? ' on' : '');
+    fav.setAttribute('role', 'button');
+    fav.setAttribute('aria-label', 'Toggle favorite');
+    fav.tabIndex = 0;
+    fav.textContent = isFav(g.id) ? '★' : '☆';
+    function flip(e) {
+      e.stopPropagation();
+      e.preventDefault();
+      var on = toggleFav(g.id);
+      fav.classList.toggle('on', on);
+      fav.textContent = on ? '★' : '☆';
+    }
+    fav.addEventListener('click', flip);
+    fav.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') flip(e); });
+    art.appendChild(fav);
 
     var cap = document.createElement('span');
     cap.className = 'cap';
@@ -951,32 +1164,85 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     return el;
   }
 
-  function renderHome() {
-    var box = $('recent');
+  function fillGrid(gridId, blockId, items, offset) {
+    var box = $(gridId);
     box.textContent = '';
-    var items = S.recent.map(byId).filter(Boolean);
     var frag = document.createDocumentFragment();
-    items.forEach(function (g, i) { frag.appendChild(tile(g, i)); });
+    items.forEach(function (g, i) { frag.appendChild(tile(g, offset + i)); });
     box.appendChild(frag);
-    $('recentEmpty').hidden = items.length > 0;
+    $(blockId).hidden = !items.length;
+    return items.length;
+  }
+
+  function renderHome() {
+    var fav = S.fav.map(byId).filter(Boolean).slice(0, 12);
+    var recent = S.recent.map(byId).filter(Boolean);
+    var top = S.games.filter(function (g) { return S.plays[g.id] > 0; })
+      .sort(function (a, b) { return S.plays[b.id] - S.plays[a.id]; }).slice(0, 6);
+    var fresh = S.games.filter(function (g) { return isNew(g); }).slice(0, 6);
+    var n = 0;
+    n += fillGrid('favGrid', 'homeFav', fav, n);
+    n += fillGrid('recent', 'homeRecent', recent, n);
+    n += fillGrid('topGrid', 'homeTop', top, n);
+    n += fillGrid('newGrid', 'homeNew', fresh, n);
+    $('recentEmpty').hidden = n > 0;
     $('visits').textContent = String(S.visits).padStart(3, '0');
   }
 
+  function allTags() {
+    var counts = {};
+    S.games.forEach(function (g) { (g.tags || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
+    return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+  }
+
+  function renderChips() {
+    var tags = allTags();
+    if (libState.tag === '__fav' && !S.fav.length) libState.tag = null;
+    if (libState.tag && libState.tag !== '__fav' && tags.indexOf(libState.tag) === -1) libState.tag = null;
+    var box = $('chips');
+    box.textContent = '';
+    var items = [{ v: null, label: 'All' }];
+    if (S.fav.length) items.push({ v: '__fav', label: '★ Favorites' });
+    tags.forEach(function (t) { items.push({ v: t, label: t }); });
+    if (items.length === 1) return;
+    items.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (libState.tag === it.v ? ' on' : '');
+      b.textContent = it.label;
+      b.addEventListener('click', function () { libState.tag = it.v; renderLibrary(); });
+      box.appendChild(b);
+    });
+  }
+
   function renderLibrary() {
+    renderChips();
     var q = $('filter').value.trim().toLowerCase();
+    var tag = libState.tag;
     var box = $('libGrid');
     box.textContent = '';
-    var shown = S.games.filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) !== -1; });
+    var shown = S.games.filter(function (g) {
+      if (tag === '__fav') { if (!isFav(g.id)) return false; }
+      else if (tag && (g.tags || []).indexOf(tag) === -1) return false;
+      if (!q) return true;
+      return g.name.toLowerCase().indexOf(q) !== -1 ||
+        (g.tags || []).some(function (t) { return t.indexOf(q) !== -1; });
+    });
     if (S.settings.sort === 'az') shown.sort(function (a, b) { return a.name.localeCompare(b.name); });
     else if (S.settings.sort === 'za') shown.sort(function (a, b) { return b.name.localeCompare(a.name); });
     var frag = document.createDocumentFragment();
     shown.forEach(function (g, i) { frag.appendChild(tile(g, i)); });
     box.appendChild(frag);
-    $('libCount').textContent = S.games.length === 1 ? '1 game' : S.games.length + ' games';
+    var total = S.games.length;
+    $('libCount').textContent = shown.length === total
+      ? (total === 1 ? '1 game' : total + ' games')
+      : shown.length + ' of ' + total + ' games';
     var e = $('libEmpty');
     e.hidden = shown.length > 0;
-    e.textContent = S.games.length ? 'No games match that filter.' : 'No games yet. Add one in Admin or Manual Code.';
+    e.textContent = total ? 'No games match that filter.' : 'No games yet. Add one in Admin or Manual Code.';
   }
+
+  var linkStatus = {}; // game id -> 'ok' | 'bad'
 
   function renderManage() {
     $('adminLock').hidden = adminUnlocked;
@@ -1003,26 +1269,39 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       var s = document.createElement('span');
       s.textContent = g.name;
       var sm = document.createElement('small');
-      sm.textContent = g.type === 'url' ? new URL(g.url).hostname.replace(/^www\./, '') : 'Pasted code';
+      var host = 'Pasted code';
+      if (g.type === 'url') { try { host = new URL(g.url).hostname.replace(/^www\./, ''); } catch (e) { host = g.url; } }
+      sm.textContent = host + ((g.tags && g.tags.length) ? ' · ' + g.tags.join(', ') : '');
       s.appendChild(sm);
+      if (linkStatus[g.id]) {
+        var st = document.createElement('small');
+        st.className = linkStatus[g.id];
+        st.textContent = linkStatus[g.id] === 'ok' ? '✓ reachable' : '✗ unreachable';
+        s.appendChild(st);
+      }
 
       var btnGroup = document.createElement('div');
       btnGroup.style.display = 'flex';
       btnGroup.style.gap = '.4rem';
 
-      var editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'ghost';
-      editBtn.textContent = 'Edit';
-      editBtn.addEventListener('click', function () {
-        $('editId').value = g.id;
-        $('aName').value = g.name;
-        $('aUrl').value = g.url || '';
-        $('formTitle').textContent = 'Edit game: ' + g.name;
-        $('saveGameBtn').textContent = 'Update game';
-        $('cancelEditBtn').hidden = false;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
+      if (g.type === 'url') {
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'ghost';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', function () {
+          $('editId').value = g.id;
+          $('aName').value = g.name;
+          $('aUrl').value = g.url || '';
+          $('aTags').value = (g.tags || []).join(', ');
+          $('aThumb').value = g.thumb || '';
+          $('formTitle').textContent = 'Edit game: ' + g.name;
+          $('saveGameBtn').textContent = 'Update game';
+          $('cancelEditBtn').hidden = false;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        btnGroup.appendChild(editBtn);
+      }
 
       var b = document.createElement('button');
       b.type = 'button';
@@ -1031,12 +1310,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       b.addEventListener('click', function () {
         S.games = S.games.filter(function (x) { return x.id !== g.id; });
         S.recent = S.recent.filter(function (x) { return x !== g.id; });
+        S.fav = S.fav.filter(function (x) { return x !== g.id; });
+        delete S.plays[g.id];
         save();
         pushToGoogleSheet();
         renderManage();
       });
 
-      btnGroup.appendChild(editBtn);
       btnGroup.appendChild(b);
       row.appendChild(s);
       row.appendChild(btnGroup);
@@ -1049,37 +1329,100 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     navigate('play', g.id);
   }
 
+  // Tracks AudioContexts created by pasted-code games so the Mute button can suspend them.
+  var TRACKER = '<script>(function(){try{var w=window;w.__ctxs=[];["AudioContext","webkitAudioContext"].forEach(function(n){var O=w[n];if(!O)return;var P=function(){var c=new (Function.prototype.bind.apply(O,[null].concat([].slice.call(arguments))))();w.__ctxs.push(c);return c;};P.prototype=O.prototype;w[n]=P;});}catch(e){}})();<\/script>';
+  function withTracker(code) {
+    var m = /<head[^>]*>/i.exec(code) || /<html[^>]*>/i.exec(code);
+    if (m) { var i = m.index + m[0].length; return code.slice(0, i) + TRACKER + code.slice(i); }
+    return /^\s*<!doctype/i.test(code) ? code : TRACKER + code;
+  }
+
+  var loadTimer = null;
+  var muted = false;
+
+  function mkBtn(label, fn) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost';
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    return b;
+  }
+
   function mountPlayer() {
     var wrap = $('frameWrap');
+    clearTimeout(loadTimer);
     wrap.textContent = '';
     if (!playing) {
       navigate('home');
       return;
     }
 
+    muted = false;
+    $('btnMute').textContent = '🔊 Mute';
+    $('btnMute').hidden = playing.type !== 'code';
     $('playName').textContent = playing.name;
+
+    var loader = document.createElement('div');
+    loader.className = 'loader';
+    var spin = document.createElement('div');
+    spin.className = 'spin';
+    var msg = document.createElement('p');
+    msg.textContent = 'Loading ' + playing.name + '…';
+    loader.appendChild(spin);
+    loader.appendChild(msg);
+
     var f = document.createElement('iframe');
     f.id = 'frame';
     f.setAttribute('allow', 'fullscreen; gamepad; autoplay; clipboard-read; clipboard-write');
     f.setAttribute('allowfullscreen', '');
     f.setAttribute('title', playing.name);
+    f.addEventListener('load', function () { clearTimeout(loadTimer); loader.remove(); });
 
-    if (playing.type === 'url') {
+    var g = playing;
+    if (g.type === 'url') {
       $('embedNotice').hidden = false;
-      $('extLink').href = playing.url;
-      f.src = playing.url;
+      $('extLink').href = g.url;
+      f.src = g.url;
     } else {
       $('embedNotice').hidden = true;
       f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-forms allow-popups allow-same-origin');
-      f.srcdoc = playing.code;
+      f.srcdoc = withTracker(g.code);
     }
 
     wrap.appendChild(f);
+    wrap.appendChild(loader);
+
+    loadTimer = setTimeout(function () {
+      if (!loader.parentNode) return;
+      loader.textContent = '';
+      var p = document.createElement('p');
+      p.textContent = g.type === 'url'
+        ? 'Still loading. The game may be slow, or the site may block embedding.'
+        : 'Still loading…';
+      var acts = document.createElement('div');
+      acts.className = 'acts';
+      acts.appendChild(mkBtn('↻ Retry', mountPlayer));
+      if (g.type === 'url') {
+        var open = document.createElement('a');
+        open.className = 'ghost primary';
+        open.href = g.url;
+        open.target = '_self';
+        open.rel = 'noopener noreferrer';
+        open.textContent = 'Open Game Page ↗';
+        acts.appendChild(open);
+      }
+      acts.appendChild(mkBtn('Keep waiting', function () { loader.remove(); }));
+      loader.appendChild(p);
+      loader.appendChild(acts);
+    }, 8000);
   }
 
   var views = ['home', 'library', 'admin', 'code', 'chat', 'settings', 'play'];
+  var currentView = 'home';
   function navigate(v, gameId) {
     if (views.indexOf(v) === -1) v = 'home';
+    var prevView = currentView;
 
     if (v === 'play') {
       if (gameId) {
@@ -1088,6 +1431,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       }
       if (!playing) v = 'home';
     }
+
+    if (prevView === 'library') libState.scroll = window.scrollY;
+    if (v === 'play') libState.back = prevView === 'library';
 
     views.forEach(function (name) {
       $('v-' + name).classList.toggle('on', name === v);
@@ -1112,7 +1458,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (v === 'admin') renderManage();
     if (v === 'play') mountPlayer();
     if (v === 'settings') syncSettingsUI();
-    window.scrollTo(0, 0);
+    window.scrollTo(0, (v === 'library' && prevView === 'play' && libState.back) ? libState.scroll : 0);
+    currentView = v;
   }
 
   function routeFromHash() {
@@ -1133,6 +1480,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   // Community Chat Drawer toggles & live sync
   $('openChatDrawerBtn').addEventListener('click', function() {
     $('chatDrawer').classList.add('open');
+    if (!$('chatUser').value) $('chatUser').value = S.chatName;
     fetchCommunityChat();
     if (!chatPollTimer) {
       chatPollTimer = setInterval(fetchCommunityChat, 5000);
@@ -1146,24 +1494,41 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     }
   });
 
-  $('communityChatForm').addEventListener('submit', function(e) {
-    e.preventDefault();
-    var user = $('chatUser').value.trim() || 'Anonymous';
-    var text = $('chatText').value.trim();
-    if (!text) return;
+  // --- chat moderation (client side; the Apps Script enforces the same rules) ---
+  var BAD_WORDS = /\b(fuck\w*|shit\w*|bitch\w*|asshole\w*|cunt\w*|nigg\w+|fag(?:got)?s?|retard\w*)\b/gi;
+  var LINK_RE = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|gg|ly|me|xyz|co|ru|tk)\b/i;
+  function maskBad(str) { return str.replace(BAD_WORDS, function (m) { return new Array(m.length + 1).join('*'); }); }
+  var lastChatSent = 0;
 
-    var payload = { user: user, message: text };
-    fetch(CHAT_SHEET_URL, {
+  function postScript(url, payload) {
+    return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
-    })
-    .then(function(res) { return res.json(); })
-    .then(function() {
-      $('chatText').value = '';
-      fetchCommunityChat();
-    })
-    .catch(function(err) {});
+    }).then(function (res) { return res.json(); })
+      .then(function (r) { if (r && r.error) throw new Error(r.error); return r; });
+  }
+
+  $('communityChatForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('chatErr');
+    err.textContent = '';
+    var user = maskBad($('chatUser').value.trim().slice(0, 25)) || 'Anonymous';
+    var text = $('chatText').value.trim().slice(0, 250);
+    if (!text) return;
+    if (LINK_RE.test(text)) { err.textContent = "Links aren't allowed in chat."; return; }
+    var wait = 3000 - (Date.now() - lastChatSent);
+    if (wait > 0) { err.textContent = 'Slow down — wait ' + Math.ceil(wait / 1000) + 's.'; return; }
+    lastChatSent = Date.now();
+    S.chatName = user;
+    save();
+
+    postScript(CHAT_SHEET_URL, { action: 'chat', user: user, message: maskBad(text) })
+      .then(function () {
+        $('chatText').value = '';
+        fetchCommunityChat();
+      })
+      .catch(function (ex) { err.textContent = 'Could not send (' + (ex && ex.message || 'error') + ').'; });
   });
 
   function escapeHtml(str) {
@@ -1181,10 +1546,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     } catch (err) {}
     if (role) {
       adminRole = role;
+      adminCode = code;
       adminUnlocked = true;
       $('adminCodeInput').value = '';
       $('adminLockMsg').textContent = '';
       renderManage();
+      loadRequests();
     } else {
       $('adminLockMsg').textContent = 'Invalid access code.';
       $('adminCodeInput').select();
@@ -1194,6 +1561,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   $('btnLockAdmin').addEventListener('click', function () {
     adminUnlocked = false;
     adminRole = null;
+    adminCode = '';
     renderManage();
   });
 
@@ -1242,25 +1610,39 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   $('addForm').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!adminUnlocked) return;
+    var msg = $('aMsg');
+    msg.className = 'msg';
     var url = cleanUrl($('aUrl').value);
-    if (!url) { $('aMsg').textContent = 'Enter a valid web address.'; return; }
+    if (!url) { msg.textContent = 'Enter a valid web address.'; return; }
+    var thumbRaw = $('aThumb').value.trim();
+    var thumb = thumbRaw ? cleanUrl(thumbRaw) : '';
+    if (thumbRaw && !thumb) { msg.textContent = 'The thumbnail must be a valid web address.'; return; }
     var name = $('aName').value.trim();
+    var tags = parseTags($('aTags').value);
     var editId = $('editId').value;
+    var newId = gid(name, url);
 
     if (editId) {
       var target = byId(editId);
       if (target) {
+        if (newId !== editId && byId(newId)) { msg.textContent = name + ' is already in the library.'; return; }
         target.name = name;
         target.url = url;
-        $('aMsg').textContent = 'Updated ' + name + '!';
+        target.tags = tags;
+        target.thumb = thumb;
+        migrateId(editId, newId);
+        target.id = newId;
+        msg.textContent = 'Updated ' + name + '!';
       }
       $('editId').value = '';
       $('formTitle').textContent = 'Add a game';
       $('saveGameBtn').textContent = 'Add game';
       $('cancelEditBtn').hidden = true;
     } else {
-      S.games.unshift({ id: uid(), type: 'url', name: name, url: url });
-      $('aMsg').textContent = 'Added ' + name + '!';
+      if (byId(newId)) { msg.textContent = name + ' is already in the library.'; return; }
+      S.games.unshift({ id: newId, type: 'url', name: name, url: url, tags: tags, thumb: thumb });
+      S.firstSeen[newId] = Date.now();
+      msg.textContent = 'Added ' + name + '!';
     }
 
     save();
@@ -1274,7 +1656,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     var name = $('cName').value.trim();
     var code = $('cCode').value.trim();
     var asUrl = /^https?:\/\/\S+$/i.test(code) ? cleanUrl(code) : null;
-    S.games.unshift(asUrl ? { id: uid(), type: 'url', name: name, url: asUrl } : { id: uid(), type: 'code', name: name, code: code });
+    if (asUrl && byId(gid(name, asUrl))) { $('cMsg').textContent = name + ' is already in your Library.'; return; }
+    S.games.unshift(asUrl ? { id: gid(name, asUrl), type: 'url', name: name, url: asUrl, tags: [], thumb: '' } : { id: uid(), type: 'code', name: name, code: code, tags: [], thumb: '' });
     save();
     e.target.reset();
     $('cMsg').textContent = 'Saved ' + name + ' to your Library.';
@@ -1429,12 +1812,326 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     location.reload();
   });
 
+  // ---------- Random game + keyboard shortcuts ----------
+  function randomGame() {
+    if (!S.games.length) return;
+    var g = S.games[Math.floor(Math.random() * S.games.length)];
+    touch(g.id);
+    play(g);
+  }
+  $('btnRandom').addEventListener('click', randomGame);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || capturingKey) return;
+    var t = e.target;
+    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+    if (e.key === '/') { e.preventDefault(); navigate('library'); $('filter').focus(); }
+    else if (e.key === 'r' || e.key === 'R') randomGame();
+    else if (e.key === 'Escape' && $('v-play').classList.contains('on')) navigate('library');
+  });
+
+  // ---------- Mute (pasted-code games only) ----------
+  $('btnMute').addEventListener('click', function () {
+    var f = $('frame');
+    if (!f) return;
+    muted = !muted;
+    try {
+      var w = f.contentWindow, d = f.contentDocument;
+      (w.__ctxs || []).forEach(function (c) { try { if (muted) c.suspend(); else c.resume(); } catch (e) {} });
+      d.querySelectorAll('audio,video').forEach(function (m) { m.muted = muted; });
+    } catch (e) {}
+    this.textContent = muted ? '🔇 Unmute' : '🔊 Mute';
+  });
+
+  // ---------- Game requests ----------
+  $('reqForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('reqMsg');
+    if ($('rWebsite').value) return; // honeypot: bots fill this in
+    var last = 0;
+    try { last = +localStorage.getItem(K + '-lastreq') || 0; } catch (x) {}
+    if (Date.now() - last < 60000) { msg.className = 'msg err'; msg.textContent = 'Please wait a minute before sending another request.'; return; }
+    var name = $('rName').value.trim().slice(0, 60);
+    var urlRaw = $('rUrl').value.trim();
+    var url = urlRaw ? cleanUrl(urlRaw) : '';
+    if (urlRaw && !url) { msg.className = 'msg err'; msg.textContent = 'That link does not look valid.'; return; }
+    msg.className = 'msg';
+    msg.textContent = 'Sending…';
+    postScript(CHAT_SHEET_URL, { action: 'request', name: name, url: url || '' })
+      .then(function () {
+        try { localStorage.setItem(K + '-lastreq', String(Date.now())); } catch (x) {}
+        e.target.reset();
+        msg.textContent = 'Thanks! Your request was sent.';
+      })
+      .catch(function () { msg.className = 'msg err'; msg.textContent = 'Could not send your request. Try again later.'; });
+  });
+
+  function loadRequests() {
+    if (!adminUnlocked) return;
+    var box = $('reqList');
+    $('reqAdminMsg').className = 'msg';
+    $('reqAdminMsg').textContent = 'Loading…';
+    postScript(CHAT_SHEET_URL, { action: 'listRequests', code: adminCode })
+      .then(function (r) {
+        box.textContent = '';
+        var list = Array.isArray(r.requests) ? r.requests : [];
+        $('reqAdminMsg').textContent = list.length ? '' : 'No requests right now.';
+        list.forEach(function (it) {
+          var row = document.createElement('div');
+          row.className = 'row';
+          var sp = document.createElement('span');
+          sp.textContent = it.name;
+          var sm = document.createElement('small');
+          sm.textContent = (it.url || 'no link') + (it.timestamp ? ' · ' + it.timestamp : '');
+          sp.appendChild(sm);
+          var grp = document.createElement('div');
+          grp.style.cssText = 'display:flex;gap:.4rem';
+          grp.appendChild(mkBtn('Add', function () {
+            $('aName').value = it.name || '';
+            $('aUrl').value = it.url || '';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }));
+          grp.appendChild(mkBtn('Dismiss', function () {
+            postScript(CHAT_SHEET_URL, { action: 'dismissRequest', id: it.id, code: adminCode }).then(loadRequests).catch(function () {});
+          }));
+          row.appendChild(sp);
+          row.appendChild(grp);
+          box.appendChild(row);
+        });
+      })
+      .catch(function (ex) {
+        box.textContent = '';
+        $('reqAdminMsg').className = 'msg err';
+        $('reqAdminMsg').textContent = 'Could not load requests (' + (ex && ex.message || 'error') + ').';
+      });
+  }
+  $('btnLoadReqs').addEventListener('click', loadRequests);
+
+  // ---------- Chat moderation (admin) ----------
+  $('btnLoadChat').addEventListener('click', function () {
+    if (!adminUnlocked) return;
+    var box = $('modList');
+    $('modMsg').className = 'msg';
+    $('modMsg').textContent = 'Loading…';
+    fetch(CHAT_SHEET_URL).then(function (r) { return r.json(); }).then(function (list) {
+      box.textContent = '';
+      if (!Array.isArray(list) || !list.length) { $('modMsg').textContent = 'No messages.'; return; }
+      $('modMsg').textContent = '';
+      list.slice().reverse().slice(0, 50).forEach(function (m) {
+        var row = document.createElement('div');
+        row.className = 'row';
+        var sp = document.createElement('span');
+        sp.textContent = (m.user || 'Anonymous') + ': ' + (m.message || '');
+        var sm = document.createElement('small');
+        sm.textContent = m.timestamp || '';
+        sp.appendChild(sm);
+        row.appendChild(sp);
+        row.appendChild(mkBtn('Delete', function () {
+          postScript(CHAT_SHEET_URL, { action: 'deleteMessage', id: m.id, code: adminCode })
+            .then(function () { row.remove(); fetchCommunityChat(); })
+            .catch(function (ex) { $('modMsg').className = 'msg err'; $('modMsg').textContent = 'Could not delete (' + (ex && ex.message || 'error') + ').'; });
+        }));
+        box.appendChild(row);
+      });
+    }).catch(function () { $('modMsg').className = 'msg err'; $('modMsg').textContent = 'Could not load messages.'; });
+  });
+
+  // ---------- Bulk import ----------
+  $('bulkForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!adminUnlocked) return;
+    var added = 0, skipped = 0, bad = 0;
+    $('bulkText').value.split(/\r?\n/).reverse().forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var parts = [];
+      if (line.indexOf('|') !== -1) parts = line.split('|');
+      else if (line.indexOf('\t') !== -1) parts = line.split('\t');
+      else { var m = /^(.*?),\s*(\S+)$/.exec(line); if (m) parts = [m[1], m[2]]; }
+      parts = parts.map(function (x) { return x.trim(); });
+      var name = (parts[0] || '').slice(0, 60);
+      var url = cleanUrl(parts[1] || '');
+      if (!name || !url) { bad++; return; }
+      var id = gid(name, url);
+      if (byId(id)) { skipped++; return; }
+      S.games.unshift({ id: id, type: 'url', name: name, url: url, tags: parseTags(parts[2] || ''), thumb: (parts[3] && cleanUrl(parts[3])) || '' });
+      S.firstSeen[id] = Date.now();
+      added++;
+    });
+    if (added) { save(); pushToGoogleSheet(); renderManage(); }
+    $('bulkMsg').className = 'msg';
+    $('bulkMsg').textContent = 'Imported ' + added + ', skipped ' + skipped + ' duplicate(s), ' + bad + ' invalid line(s).';
+    if (added) $('bulkText').value = '';
+  });
+
+  // ---------- Link checker ----------
+  $('btnCheckLinks').addEventListener('click', function () {
+    var list = S.games.filter(function (g) { return g.type === 'url'; });
+    if (!list.length) return;
+    var btn = this;
+    btn.disabled = true;
+    linkStatus = {};
+    var idx = 0, done = 0, bad = 0;
+    function finish() {
+      btn.disabled = false;
+      renderManage();
+      $('checkMsg').textContent = 'Done: ' + (list.length - bad) + ' reachable, ' + bad + ' unreachable. This only catches dead or offline sites; it cannot see sites that block embedding.';
+    }
+    function next() {
+      if (idx >= list.length) return;
+      var g = list[idx++];
+      var ctl = new AbortController();
+      var t = setTimeout(function () { ctl.abort(); }, 8000);
+      fetch(g.url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: ctl.signal })
+        .then(function () { linkStatus[g.id] = 'ok'; })
+        .catch(function () { linkStatus[g.id] = 'bad'; bad++; })
+        .then(function () {
+          clearTimeout(t);
+          done++;
+          $('checkMsg').textContent = 'Checking… ' + done + '/' + list.length;
+          if (done === list.length) finish();
+          else { if (done % 5 === 0) renderManage(); next(); }
+        });
+    }
+    $('checkMsg').textContent = 'Checking… 0/' + list.length;
+    for (var i = 0; i < 4; i++) next();
+  });
+
+  // ---------- Backup export / import ----------
+  $('btnExport').addEventListener('click', function () {
+    var data = {
+      app: 'games.de', version: 1, exported: new Date().toISOString(),
+      games: S.games.map(function (g) { return { type: g.type, name: g.name, url: g.url, code: g.code, tags: g.tags || [], thumb: g.thumb || '' }; })
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'games-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    $('backupMsg').className = 'msg';
+    $('backupMsg').textContent = 'Exported ' + data.games.length + ' games.';
+  });
+  $('btnImportPick').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    var input = this, file = input.files && input.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var msg = $('backupMsg');
+      try {
+        var d = JSON.parse(reader.result);
+        if (!d || !Array.isArray(d.games)) throw new Error('bad file');
+        var added = 0, skipped = 0;
+        d.games.slice(0, 2000).forEach(function (it) {
+          if (!it || typeof it.name !== 'string') return;
+          var name = it.name.trim().slice(0, 60);
+          if (!name) return;
+          var tags = parseTags(it.tags), thumb = (it.thumb && cleanUrl(String(it.thumb))) || '';
+          if (it.type === 'code' && typeof it.code === 'string' && it.code) {
+            if (S.games.some(function (g) { return g.type === 'code' && g.name === name && g.code === it.code; })) { skipped++; return; }
+            S.games.push({ id: uid(), type: 'code', name: name, code: it.code, tags: tags, thumb: thumb });
+            added++;
+          } else {
+            var url = cleanUrl(String(it.url || ''));
+            if (!url) return;
+            var id = gid(name, url);
+            if (byId(id)) { skipped++; return; }
+            S.games.push({ id: id, type: 'url', name: name, url: url, tags: tags, thumb: thumb });
+            S.firstSeen[id] = Date.now();
+            added++;
+          }
+        });
+        save();
+        if (added) pushToGoogleSheet();
+        renderManage();
+        msg.className = 'msg';
+        msg.textContent = 'Imported ' + added + ' game(s), skipped ' + skipped + ' duplicate(s).';
+      } catch (ex) {
+        msg.className = 'msg err';
+        msg.textContent = 'That file is not a valid games backup.';
+      }
+      input.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // ---------- Profile code (move favorites + settings between devices) ----------
+  var oneOf = function (list) { return function (v) { return list.indexOf(v) !== -1; }; };
+  var isBool = function (v) { return typeof v === 'boolean'; };
+  var VALID = {
+    theme: oneOf(['dark', 'light', 'auto']), accent: oneOf(Object.keys(ACCENTS)), tileSize: oneOf(['s', 'm', 'l']),
+    showBadges: isBool, showVisits: isBool, anim: isBool, speed: oneOf([50, 100, 200]), sort: oneOf(['default', 'az', 'za']),
+    panicOn: isBool, confirmLeave: isBool,
+    panicKey: function (v) { return typeof v === 'string' && v.length > 0 && v.length <= 12; },
+    panicUrl: function (v) { return typeof v === 'string' && !!cleanUrl(v); }
+  };
+  function b64e(str) {
+    var bytes = new TextEncoder().encode(str), bin = '';
+    bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  }
+  function b64d(b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function makeProfileCode() {
+    return 'GDE1.' + b64e(JSON.stringify({ s: S.settings, f: S.fav, p: S.plays, r: S.recent }));
+  }
+  function applyProfileCode(code) {
+    code = String(code || '').trim();
+    if (code.indexOf('GDE1.') !== 0) throw new Error('bad code');
+    var d = JSON.parse(b64d(code.slice(5)));
+    var st = Object.assign({}, DEFAULTS, S.settings);
+    if (d.s && typeof d.s === 'object') Object.keys(VALID).forEach(function (k) { if (k in d.s && VALID[k](d.s[k])) st[k] = d.s[k]; });
+    S.settings = st;
+    var strs = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : null; };
+    if (strs(d.f)) S.fav = strs(d.f).slice(0, 200);
+    if (strs(d.r)) S.recent = strs(d.r).slice(0, 14);
+    if (d.p && typeof d.p === 'object') {
+      var p = {};
+      Object.keys(d.p).slice(0, 1000).forEach(function (k) { var n = +d.p[k]; if (n > 0 && isFinite(n)) p[k] = Math.min(Math.floor(n), 1e6); });
+      S.plays = p;
+    }
+    save();
+    applySettings();
+    syncSettingsUI();
+  }
+  $('btnMakeCode').addEventListener('click', function () {
+    $('profileCode').value = makeProfileCode();
+    $('codeMsg').className = 'msg';
+    $('codeMsg').textContent = 'Code generated. Copy it and paste it on your other device.';
+  });
+  $('btnCopyCode').addEventListener('click', function () {
+    var box = $('profileCode');
+    if (!box.value) box.value = makeProfileCode();
+    box.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (x) {}
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).catch(function () {});
+    $('codeMsg').className = 'msg';
+    $('codeMsg').textContent = 'Copied.';
+  });
+  $('btnApplyCode').addEventListener('click', function () {
+    try {
+      applyProfileCode($('profileCode').value);
+      $('codeMsg').className = 'msg';
+      $('codeMsg').textContent = 'Profile applied.';
+    } catch (ex) {
+      $('codeMsg').className = 'msg err';
+      $('codeMsg').textContent = 'That code is not valid.';
+    }
+  });
+
   $('btnReload').addEventListener('click', function () {
     if (playing) mountPlayer();
   });
 
   // Remove the animation once it finishes so tiles don't keep extra layers around
-  ['recent', 'libGrid'].forEach(function (id) {
+  ['recent', 'libGrid', 'favGrid', 'topGrid', 'newGrid'].forEach(function (id) {
     $(id).addEventListener('animationend', function (e) {
       if (e.target.classList) e.target.classList.remove('fade');
     });
