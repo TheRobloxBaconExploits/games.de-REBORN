@@ -782,7 +782,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       </div>
       <div class="set-sub" id="panicOpts" hidden>
         <div class="set-row"><span>Key</span><button type="button" class="ghost" id="panicKeyBtn"></button></div>
-        <div class="set-row"><span>Go to</span><input id="panicUrl" type="url" inputmode="url" placeholder="https://classroom.google.com"></div>
+        <div class="set-row"><span>Go to</span><input id="panicUrl" type="url" inputmode="url" placeholder="https://clever.com/..."></div>
       </div>
       <div class="set-row">
         <div><b>Confirm before leaving</b><small>Asks before closing or reloading the tab.</small></div>
@@ -869,7 +869,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   var DEFAULTS = {
     theme: 'dark', accent: 'blue', tileSize: 'm', showBadges: true, showVisits: true,
     anim: true, speed: 100, sort: 'default',
-    panicOn: false, panicKey: '`', panicUrl: 'https://classroom.google.com',
+    panicOn: false, panicKey: '`', panicUrl: 'https://clever.com/oauth/authorize?client_id=b51b9fb5d1aac23e5908&redirect_uri=https%3A%2F%2Fsamlidp.clever.com%2Fsaml-chromebook-login-for-sso-profiles%2Foauth&response_type=code&skip=0&district_id=5cd2fa577d9c290001034ba8',
     confirmLeave: false
   };
   S.settings = Object.assign({}, DEFAULTS);
@@ -972,10 +972,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       .filter(function(g) { return g.type === 'url'; })
       .map(function(g) { return { name: g.name, url: g.url, tags: (g.tags || []).join(', '), thumb: g.thumb || '' }; });
 
-    fetch(S.sheetUrl, {
+    // Same body as the original version (a plain array of games), so an older Apps Script
+    // still accepts it. The admin code travels in the query string for the newer script to verify.
+    var postUrl = S.sheetUrl + (S.sheetUrl.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(adminCode);
+    fetch(postUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ code: adminCode, games: urlGames })
+      body: JSON.stringify(urlGames)
     })
     .then(function(res) { return res.json(); })
     .then(function(result) {
@@ -1034,6 +1037,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         if (r.sheetUrl !== undefined) S.sheetUrl = r.sheetUrl;
         S.settings = Object.assign({}, DEFAULTS, r.settings || {});
         delete S.settings.cloak;
+        if (/^https:\/\/classroom\.google\.com\/?$/.test(S.settings.panicUrl)) S.settings.panicUrl = DEFAULTS.panicUrl; // old default -> new default
         S.fav = Array.isArray(r.fav) ? r.fav : [];
         S.plays = (r.plays && typeof r.plays === 'object') ? r.plays : {};
         S.firstSeen = (r.firstSeen && typeof r.firstSeen === 'object') ? r.firstSeen : {};
