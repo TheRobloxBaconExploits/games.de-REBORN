@@ -443,6 +443,23 @@ kbd { background: var(--card); border: 1px solid var(--edge); border-radius: 4px
 .req-box summary { cursor: pointer; color: var(--muted); }
 .req-box form { margin: 1rem 0 0; }
 html.no-badges .tile .badge { display: none; }
+.backup-banner { color: var(--danger); font-weight: 700; margin: 0 0 1rem; }
+.modal { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,.72); }
+.modal[hidden] { display: none; }
+.modal-card { width: 100%; max-width: 28rem; max-height: 92vh; overflow: auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 1.4rem; }
+.modal-card h2 { margin: 0 0 .4rem; }
+.modal-card p { margin: 0; }
+.modal-card textarea { min-height: 5.5rem; }
+.modal-card form { display: grid; gap: .75rem; margin-top: 1rem; }
+.modal-card details { margin-top: 1rem; border-top: 1px solid var(--edge); padding-top: .8rem; }
+.modal-card summary { cursor: pointer; color: var(--muted); }
+.modal-card label { display: grid; gap: .35rem; font-size: .85rem; color: var(--muted); }
+.modal-card label[hidden] { display: none; }
+.warn { color: #e6a100; font-weight: 700; font-size: .85rem; margin: .6rem 0 0; }
+:root[data-theme="light"] .warn { color: #a35c00; }
+.modal-card .or { text-align: center; color: var(--muted); font-size: .8rem; margin: .9rem 0 .6rem; }
+.stack { display: grid; gap: .6rem; margin-top: .8rem; }
+.stack[hidden] { display: none; }
 html.no-visits .visits { display: none; }
 
 /* Settings */
@@ -521,6 +538,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   <a class="tab" href="#settings" data-v="settings">⚙️ Settings</a>
   <button type="button" class="ghost" id="btnRandom" style="margin-left:auto;">🎲 Random</button>
   <button type="button" class="ghost" id="openChatDrawerBtn">🗨️ Community</button>
+  <button type="button" class="ghost" id="btnAccount">👤 Log in</button>
 </nav>
 
 <div id="chatDrawer" aria-label="Community chat">
@@ -544,6 +562,29 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   </form>
 </div>
 
+<div class="modal" id="loginModal" hidden role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="modal-card">
+    <h2 id="loginTitle">Welcome to games.de</h2>
+    <p class="empty">Log in to keep your favorites and settings.</p>
+    <p class="warn">⚠ Don’t use your real name in your username or password.</p>
+    <div class="seg" id="authTabs" style="margin-top:1rem">
+      <button type="button" class="on" data-mode="login">Log in</button>
+      <button type="button" data-mode="register">Register</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <label>Username<input id="authUser" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" required></label>
+      <label>Password<input id="authPass" type="password" autocomplete="current-password" required></label>
+      <label id="confirmWrap" hidden>Confirm password<input id="authPass2" type="password" autocomplete="new-password"></label>
+      <p class="empty" id="authHint" style="font-size:.8rem" hidden></p>
+      <div class="msg err" id="authMsg" role="status"></div>
+      <button class="btn" type="submit" id="authSubmit">Log in</button>
+    </form>
+    <div class="or">or</div>
+    <button type="button" class="ghost" id="btnGuest" style="width:100%;justify-content:center">Continue as guest</button>
+    <p class="empty" style="font-size:.8rem;margin-top:.6rem">Guests can play everything. Accounts and guest data are saved in this browser on this device only.</p>
+  </div>
+</div>
+
 <section class="view" id="v-home">
   <div class="hero">
     <h1>most TUFF unblocked game player, trust</h1>
@@ -564,6 +605,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <h2 id="libCount">Library</h2>
       <input id="filter" type="search" placeholder="Filter games..." aria-label="Filter games">
     </div>
+    <p class="backup-banner" id="backupBanner" hidden>back up library (report to me if you see this)</p>
     <div class="chips" id="chips"></div>
     <div class="grid" id="libGrid"></div>
     <p class="empty" id="libEmpty" hidden></p>
@@ -597,6 +639,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <div class="tools">
         <h2 id="panelTitle">Admin Panel</h2>
         <button type="button" class="ghost" id="btnLockAdmin">🔒 Lock Admin</button>
+      </div>
+      <div class="set-row" style="max-width:34rem">
+        <div><b>Simulate backup library</b><small>Shows the fallback library visitors see when no games load. This device only.</small></div>
+        <input type="checkbox" class="sw" id="simBackup" aria-label="Simulate backup library">
       </div>
 
       <div id="sheetSection">
@@ -791,15 +837,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     </div>
 
     <div class="set-group">
-      <h3>Profile code</h3>
-      <p class="empty" style="margin:.6rem 0">Moves your favorites, play counts and settings to another device. Generate a code here, then paste it on the other device.</p>
-      <div class="set-actions" style="padding-top:0">
-        <button type="button" class="ghost" id="btnMakeCode">Generate my code</button>
-        <button type="button" class="ghost" id="btnCopyCode">Copy</button>
-        <button type="button" class="ghost" id="btnApplyCode">Apply pasted code</button>
+      <h3>Account</h3>
+      <div class="set-row">
+        <div><b id="loginState">Guest</b><small id="loginSub">Log in to keep your favorites and settings on this device.</small></div>
+        <button type="button" class="ghost" id="btnLoginOut">Log in</button>
       </div>
-      <textarea id="profileCode" class="short" spellcheck="false" placeholder="Your code appears here, or paste a code to import" style="margin-top:.6rem"></textarea>
-      <div class="msg" id="codeMsg" role="status"></div>
     </div>
 
     <div class="set-group">
@@ -879,20 +921,84 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   S.syncedOnce = false;
   S.chatName = '';
   var adminCode = '';  // the code typed at unlock, sent to Apps Script so the server can verify it
+  S.account = null;    // { username } while logged in (accounts live in this browser)
+  var remoteApply = false;
+  var simBackup = false; // admin preview of the backup library
+  var syncDone = false;  // true once the first sheet sync has finished (or failed)
   var chatPollTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
   function seedDefaults() {
-    S.games = [
-      {
-        id: 'demo-reflex',
-        type: 'code',
-        name: 'Neon Reflex Test',
-        code: '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#090d16;color:#fff;font-family:system-ui,sans-serif;user-select:none;cursor:pointer;text-align:center}h1{font-size:2.4rem;margin:0 0 .5rem}p{color:#94a3b8;font-size:1.1rem}</style></head><body><h1 id="t">Click anywhere to start</h1><p id="s">Test your reaction speed inside the iframe</p><script>let st=0,tm,bg=document.body,t=document.getElementById("t"),s=document.getElementById("s");bg.onclick=()=>{if(st===0||st===3){st=1;bg.style.background="#7f1d1d";t.textContent="Wait for green...";s.textContent="";tm=setTimeout(()=>{st=2;bg.style.background="#15803d";t.textContent="CLICK NOW!";st=performance.now()},1200+Math.random()*2500)}else if(st===1){clearTimeout(tm);st=3;bg.style.background="#090d16";t.textContent="Too early!";s.textContent="Click to try again"}else if(st>10){let ms=Math.round(performance.now()-st);st=3;bg.style.background="#090d16";t.textContent=ms+" ms";s.textContent="Click to play again"}}<\/script></body></html>'
-      }
-    ];
+    S.games = [];
     save();
   }
+
+  // Built-in fallback library, shown when no games can be loaded.
+  var BACKUP_RAW = [
+    ["Undertale", "https://sleepie.uk/undertale/save_states.html"],
+    ["Geometry Dash", "https://ozgames.io/geometry-dash.embed"],
+    ["Google", "https://www.google.com/webhp?igu=1"],
+    ["Duck Life 1", "https://duck-life-woad.vercel.app/ducklife.html"],
+    ["Duck Life 2", "https://duck-life-woad.vercel.app/ducklife2.html"],
+    ["Duck Life 3", "https://duck-life-woad.vercel.app/ducklife3.html"],
+    ["Duck Life 4", "https://duck-life-woad.vercel.app/ducklife4.html"],
+    ["Tetris", "https://cdn.htmlgames.com/TetroClassic/index.html?npa=1"],
+    ["Chess", "https://cdn.htmlgames.com/Chess/index.html?npa=1"],
+    ["Checkers", "https://cdn.htmlgames.com/Checkers/index.html?npa=1"],
+    ["Space Invaders", "https://cdn.htmlgames.com/AlienInvaders2/index.html?npa=1"],
+    ["Appol", "https://scratch.mit.edu/projects/60917032/embed"],
+    ["Bubble Monster", "https://cdn.htmlgames.com/BubbleMonster/index.html?npa=1"],
+    ["Baldi’s Basics", "https://duck-life-woad.vercel.app/baldi.html"],
+    ["Slide Down", "https://gamea.azgame.io/slide-down/"],
+    ["Ragdoll Hit", "https://duck-life-woad.vercel.app/ragdollhit.html"],
+    ["Ragdoll Archer", "https://db.art.fullsusmtb.org/html/ragdoll_archers/index.html"],
+    ["Jet Rush", "https://games.crazygames.com/en_US/jet-rush/index.html"],
+    ["Link", "https://games.crazygames.com/en_US/link/index.html"],
+    ["FNAE", "https://ozgames.io/five-nights-at-epsteins.embed"],
+    ["Space Waves", "https://games.crazygames.com/en_US/space-waves/index.html"],
+    ["Mono Move", "https://games.crazygames.com/en_US/mono-move/index.html"],
+    ["Stickman: Diamond", "https://games.crazygames.com/en_US/stealing-the-diamond/index.html"],
+    ["Stickman: Prison", "https://games.crazygames.com/en_US/escaping-the-prison/index.html"],
+    ["Stickman: Complex", "https://games.crazygames.com/en_US/fleeing-the-complex/index.html"],
+    ["Stickman: Airship", "https://games.crazygames.com/en_US/infiltrating-the-airship/index.html"],
+    ["Ragdoll Playground", "https://ozgames.io/ragdoll-playground.embed"],
+    ["Boom Slingers Reboom", "https://games.crazygames.com/en_US/boom-slingers-reboom/index.html"],
+    ["Stealth Optional", "https://kbhgames.com/wp-content/themes/v1/embed.php?url=https%3A%2F%2Fkdata1.com%2F5000%2F2025%2FStealthOptionalWebgl%2F&canonical=https%3A%2F%2Fkbhgames.com%2Fgame%2Fstealth-optional&w=960&h=540&pid=165403&thumb=https%3A%2F%2Fkbhgames.com%2Fwp-content%2Fuploads%2F2025%2F07%2FStealth-Optional.webp&title=Stealth+Optional"],
+    ["Chess Multi", "https://games.crazygames.com/en_US/chess-online-multiplayer-game/index.html"],
+    ["RocketGoal.io", "https://rocketgoal.io/"],
+    ["Veck.io", "https://games.crazygames.com/en_US/veck-io/index.html"],
+    ["Basketball Stars", "https://games.crazygames.com/en_US/basketball-stars-2019/index.html"],
+    ["Basket Random", "https://games.crazygames.com/en_US/basket-random/index.html"],
+    ["Soccer Random", "https://games.crazygames.com/en_US/soccer-random/index.html"],
+    ["Paper.io 2", "https://games.crazygames.com/en_US/paper-io-2/index.html"],
+    ["Basketball Skills", "https://games.crazygames.com/en_US/basketball-skills/index.html"],
+    ["Minecraft", "https://freedombrowser.org/static/mc/1.12.2/wasm/"],
+    ["O-Void", "https://games.crazygames.com/en_US/o-void/index.html"],
+    ["Duck Clicker", "https://games.crazygames.com/en_US/duck-duck-clicker-ixu/index.html"],
+    ["Growmi", "https://games.crazygames.com/en_US/growmi/index.html"],
+    ["Univision", "https://univision.com/deportes"],
+    ["BuildNow.GG", "https://games.crazygames.com/en_US/buildnow-gg/index.html"],
+    ["Jelly Dash", "https://games.crazygames.com/en_US/jelly-dash-uki/index.html"],
+    ["Ragdoll Soccer", "https://games.crazygames.com/en_US/ragdoll-soccer-2-players/index.html"],
+    ["Phonk Hub ☠️", "https://www.shazam.com"],
+    ["3D Freekicks", "https://games.crazygames.com/en_US/free-kick-classic/index.html"],
+    ["Basketball Legends 2020", "https://basketballlegends.pro/game/basketball-legends/"],
+    ["Browser.lol (all unblocked)", "https://internet-proxy.supercoolalt40.workers.dev/?url=https://browser.lol/en/create"],
+    ["Territorial.io", "https://territorial.io"],
+    ["CroxyProxy", "https://www.croxyproxy.com/"],
+    ["Mini Car Ball", "https://games.crazygames.com/en_US/mini-car-ball/index.html"],
+    ["The Last Lighthouse", "https://games.crazygames.com/en_US/the-last-lighthouse/index.html"],
+    ["Pressing Under Pressure", "https://s.puzzle-game.io/games/2025/11/pressing-under-pressure/index.html"],
+    ["Streamio", "https://web.stremio.com"],
+    ["Cobb Can Move", "https://s.cobb-can-move.com/games/cobb-can-move/index.html"],
+    ["Corsera (all unblocked)", "https://coursera.gq/"]
+  ];
+  var BACKUP = BACKUP_RAW.map(function (x) {
+    return { id: gid(x[0], x[1]), type: 'url', name: x[0], url: x[1], tags: [], thumb: '' };
+  });
+  function backupActive() { return simBackup || (syncDone && S.games.length === 0); }
+  function lib() { return backupActive() ? BACKUP : S.games; }
+  function findGame(id) { return lib().filter(function (g) { return g.id === id; })[0]; }
 
   function gid(name, url) {
     var str = name + '|' + url, h = 5381;
@@ -955,10 +1061,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           $('sheetMsg').className = 'msg';
           $('sheetMsg').textContent = 'Auto-synced successfully (' + S.games.length + ' games loaded)!';
         }
+        syncDone = true;
         renderManage();
         renderLibrary();
+        renderHome();
       })
       .catch(function (err) {
+        syncDone = true;
+        renderLibrary();
+        renderHome();
         if (!silent && $('sheetMsg')) {
           $('sheetMsg').className = 'msg err';
           $('sheetMsg').textContent = 'Failed to load from Apps Script endpoint.';
@@ -1043,6 +1154,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         S.firstSeen = (r.firstSeen && typeof r.firstSeen === 'object') ? r.firstSeen : {};
         S.syncedOnce = !!r.syncedOnce;
         S.chatName = typeof r.chatName === 'string' ? r.chatName : '';
+        S.account = (r.account && r.account.username) ? { username: String(r.account.username) } : null;
+        S.games = S.games.filter(function (g) { return g.id !== 'demo-reflex'; }); // the old demo game is gone
         S.games.forEach(function (g) { if (!Array.isArray(g.tags)) g.tags = []; if (typeof g.thumb !== 'string') g.thumb = ''; });
       } else {
         seedDefaults();
@@ -1052,11 +1165,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     }
     if (S.sheetUrl) {
       syncFromGoogleSheet(true);
+    } else {
+      syncDone = true;
     }
   }
 
-  function save() {
+  function persist() {
     try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {}
+  }
+  function save() {
+    if (S.account && !remoteApply) storeAccountProfile();
+    persist();
   }
 
   function uid() {
@@ -1179,11 +1298,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   }
 
   function renderHome() {
-    var fav = S.fav.map(byId).filter(Boolean).slice(0, 12);
-    var recent = S.recent.map(byId).filter(Boolean);
-    var top = S.games.filter(function (g) { return S.plays[g.id] > 0; })
+    var fav = S.fav.map(findGame).filter(Boolean).slice(0, 12);
+    var recent = S.recent.map(findGame).filter(Boolean);
+    var top = lib().filter(function (g) { return S.plays[g.id] > 0; })
       .sort(function (a, b) { return S.plays[b.id] - S.plays[a.id]; }).slice(0, 6);
-    var fresh = S.games.filter(function (g) { return isNew(g); }).slice(0, 6);
+    var fresh = lib().filter(function (g) { return isNew(g); }).slice(0, 6);
     var n = 0;
     n += fillGrid('favGrid', 'homeFav', fav, n);
     n += fillGrid('recent', 'homeRecent', recent, n);
@@ -1195,7 +1314,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   function allTags() {
     var counts = {};
-    S.games.forEach(function (g) { (g.tags || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
+    lib().forEach(function (g) { (g.tags || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
     return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
   }
 
@@ -1220,12 +1339,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   }
 
   function renderLibrary() {
+    $('backupBanner').hidden = !backupActive();
     renderChips();
     var q = $('filter').value.trim().toLowerCase();
     var tag = libState.tag;
     var box = $('libGrid');
     box.textContent = '';
-    var shown = S.games.filter(function (g) {
+    var shown = lib().filter(function (g) {
       if (tag === '__fav') { if (!isFav(g.id)) return false; }
       else if (tag && (g.tags || []).indexOf(tag) === -1) return false;
       if (!q) return true;
@@ -1237,13 +1357,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     var frag = document.createDocumentFragment();
     shown.forEach(function (g, i) { frag.appendChild(tile(g, i)); });
     box.appendChild(frag);
-    var total = S.games.length;
+    var total = lib().length;
     $('libCount').textContent = shown.length === total
       ? (total === 1 ? '1 game' : total + ' games')
       : shown.length + ' of ' + total + ' games';
     var e = $('libEmpty');
     e.hidden = shown.length > 0;
-    e.textContent = total ? 'No games match that filter.' : 'No games yet. Add one in Admin or Manual Code.';
+    e.textContent = total ? 'No games match that filter.' : (!syncDone ? 'Loading games…' : 'No games yet. Add one in Admin or Manual Code.');
   }
 
   var linkStatus = {}; // game id -> 'ok' | 'bad'
@@ -1430,7 +1550,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
     if (v === 'play') {
       if (gameId) {
-        var found = byId(gameId);
+        var found = findGame(gameId);
         if (found) playing = found;
       }
       if (!playing) v = 'home';
@@ -1510,7 +1630,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
     }).then(function (res) { return res.json(); })
-      .then(function (r) { if (r && r.error) throw new Error(r.error); return r; });
+      .then(function (r) {
+        if (r && r.error) { var err = new Error(r.error); err.server = true; err.expired = !!r.expired; throw err; }
+        return r;
+      });
   }
 
   $('communityChatForm').addEventListener('submit', function (e) {
@@ -1566,6 +1689,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     adminUnlocked = false;
     adminRole = null;
     adminCode = '';
+    simBackup = false;
+    $('simBackup').checked = false;
+    renderLibrary();
+    renderHome();
     renderManage();
   });
 
@@ -1745,6 +1872,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     $('panicKeyBtn').textContent = capturingKey ? 'Press a key… (Esc to cancel)' : keyLabel(S.settings.panicKey);
     $('panicUrl').value = S.settings.panicUrl;
     $('panicOpts').hidden = !S.settings.panicOn;
+    renderLoginState();
   }
 
   function setSetting(key, val) {
@@ -1812,21 +1940,22 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   });
   $('btnResetAll').addEventListener('click', function () {
     if (!confirm('Reset ALL site data (games, recents, visits, settings) on this device?')) return;
-    try { localStorage.removeItem(K); } catch (e) {}
+    try { localStorage.removeItem(K); localStorage.removeItem(ACC_KEY); } catch (e) {}
     location.reload();
   });
 
   // ---------- Random game + keyboard shortcuts ----------
   function randomGame() {
-    if (!S.games.length) return;
-    var g = S.games[Math.floor(Math.random() * S.games.length)];
+    var all = lib();
+    if (!all.length) return;
+    var g = all[Math.floor(Math.random() * all.length)];
     touch(g.id);
     play(g);
   }
   $('btnRandom').addEventListener('click', randomGame);
 
   document.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || capturingKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || capturingKey || !$('loginModal').hidden) return;
     var t = e.target;
     if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     if (e.key === '/') { e.preventDefault(); navigate('library'); $('filter').focus(); }
@@ -2062,7 +2191,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     reader.readAsText(file);
   });
 
-  // ---------- Profile code (move favorites + settings between devices) ----------
+  // ---------- Accounts (username + password, saved in this browser) ----------
+  var ACC_KEY = K + '-accounts';
+  var USER_RE = /^[a-z0-9_]{3,20}$/;
   var oneOf = function (list) { return function (v) { return list.indexOf(v) !== -1; }; };
   var isBool = function (v) { return typeof v === 'boolean'; };
   var VALID = {
@@ -2072,23 +2203,34 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     panicKey: function (v) { return typeof v === 'string' && v.length > 0 && v.length <= 12; },
     panicUrl: function (v) { return typeof v === 'string' && !!cleanUrl(v); }
   };
-  function b64e(str) {
-    var bytes = new TextEncoder().encode(str), bin = '';
-    bytes.forEach(function (b) { bin += String.fromCharCode(b); });
-    return btoa(bin);
+
+  function loadAccounts() {
+    try {
+      var a = JSON.parse(localStorage.getItem(ACC_KEY));
+      if (a && a.users && typeof a.users === 'object') return a;
+    } catch (e) {}
+    return { users: {} };
   }
-  function b64d(b64) {
-    var bin = atob(b64), bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
+  function saveAccounts(a) {
+    try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); } catch (e) {}
   }
-  function makeProfileCode() {
-    return 'GDE1.' + b64e(JSON.stringify({ s: S.settings, f: S.fav, p: S.plays, r: S.recent }));
+
+  // What an account stores: settings, favorites, play counts, recents.
+  function snapshot() {
+    var plays = {};
+    Object.keys(S.plays).sort(function (a, b) { return S.plays[b] - S.plays[a]; }).slice(0, 300)
+      .forEach(function (k) { plays[k] = S.plays[k]; });
+    return { s: S.settings, f: S.fav.slice(0, 200), p: plays, r: S.recent.slice(0, 14) };
   }
-  function applyProfileCode(code) {
-    code = String(code || '').trim();
-    if (code.indexOf('GDE1.') !== 0) throw new Error('bad code');
-    var d = JSON.parse(b64d(code.slice(5)));
+  function storeAccountProfile() {
+    if (!S.account) return;
+    var a = loadAccounts(), u = a.users[S.account.username];
+    if (!u) return;
+    u.profile = snapshot();
+    saveAccounts(a);
+  }
+  function applyProfileObject(d) {
+    if (!d || typeof d !== 'object') return;
     var st = Object.assign({}, DEFAULTS, S.settings);
     if (d.s && typeof d.s === 'object') Object.keys(VALID).forEach(function (k) { if (k in d.s && VALID[k](d.s[k])) st[k] = d.s[k]; });
     S.settings = st;
@@ -2100,34 +2242,163 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       Object.keys(d.p).slice(0, 1000).forEach(function (k) { var n = +d.p[k]; if (n > 0 && isFinite(n)) p[k] = Math.min(Math.floor(n), 1e6); });
       S.plays = p;
     }
+    remoteApply = true;
     save();
+    remoteApply = false;
     applySettings();
     syncSettingsUI();
   }
-  $('btnMakeCode').addEventListener('click', function () {
-    $('profileCode').value = makeProfileCode();
-    $('codeMsg').className = 'msg';
-    $('codeMsg').textContent = 'Code generated. Copy it and paste it on your other device.';
+
+  // Passwords are never stored: only a salted PBKDF2 hash (still local to this browser).
+  function toHex(buf) {
+    return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  function randomSalt() {
+    var b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return toHex(b);
+  }
+  function hashPw(password, saltHex) {
+    var enc = new TextEncoder();
+    var salt = new Uint8Array(saltHex.match(/../g).map(function (h) { return parseInt(h, 16); }));
+    return crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: 100000 }, k, 256);
+    }).then(toHex);
+  }
+
+  function renderLoginState() {
+    var a = S.account;
+    $('loginState').textContent = a ? 'Logged in as ' + a.username : 'Guest';
+    $('loginSub').textContent = a ? 'Your favorites and settings are saved to this account on this device.' : 'Log in to keep your favorites and settings on this device.';
+    $('btnLoginOut').textContent = a ? 'Log out' : 'Log in';
+    $('btnAccount').textContent = a ? '👤 ' + a.username : '👤 Log in';
+  }
+
+  var authMode = 'login';
+  function setAuthMode(m) {
+    authMode = m;
+    document.querySelectorAll('#authTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === m); });
+    $('confirmWrap').hidden = m !== 'register';
+    $('authPass2').required = m === 'register';
+    $('authPass').setAttribute('autocomplete', m === 'register' ? 'new-password' : 'current-password');
+    $('authSubmit').textContent = m === 'register' ? 'Create account' : 'Log in';
+    $('authHint').hidden = m !== 'register';
+    $('authHint').textContent = 'Username: 3-20 letters, numbers or underscores. Password: at least 6 characters. Accounts are saved in this browser on this device only, and there is no password reset. Your current favorites and settings go into the new account.';
+    $('authMsg').textContent = '';
+  }
+  document.querySelectorAll('#authTabs button').forEach(function (b) {
+    b.addEventListener('click', function () { setAuthMode(b.dataset.mode); });
   });
-  $('btnCopyCode').addEventListener('click', function () {
-    var box = $('profileCode');
-    if (!box.value) box.value = makeProfileCode();
-    box.select();
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (x) {}
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).catch(function () {});
-    $('codeMsg').className = 'msg';
-    $('codeMsg').textContent = 'Copied.';
-  });
-  $('btnApplyCode').addEventListener('click', function () {
-    try {
-      applyProfileCode($('profileCode').value);
-      $('codeMsg').className = 'msg';
-      $('codeMsg').textContent = 'Profile applied.';
-    } catch (ex) {
-      $('codeMsg').className = 'msg err';
-      $('codeMsg').textContent = 'That code is not valid.';
+
+  function showLogin(note) {
+    setAuthMode('login');
+    $('authPass').value = '';
+    $('authPass2').value = '';
+    $('authMsg').textContent = note || '';
+    $('loginModal').hidden = false;
+    setTimeout(function () { $('authUser').focus(); }, 0);
+  }
+  function hideLogin() {
+    $('loginModal').hidden = true;
+    renderLoginState();
+  }
+  function maybeShowLogin() {
+    if (S.account && !loadAccounts().users[S.account.username]) { S.account = null; persist(); } // account no longer exists
+    renderLoginState();
+    var guest = false;
+    try { guest = sessionStorage.getItem('gde-guest') === '1'; } catch (x) {}
+    if (!S.account && !guest) showLogin();
+  }
+
+  function finishLogin(user) {
+    S.account = { username: user };
+    sessionStorageSafe(false);
+    $('authPass').value = '';
+    $('authPass2').value = '';
+  }
+
+  $('authForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('authMsg'), btn = $('authSubmit');
+    var mode = authMode;
+    var user = $('authUser').value.trim().toLowerCase(), pass = $('authPass').value;
+    msg.textContent = '';
+    if (!USER_RE.test(user)) { msg.textContent = 'Username must be 3-20 letters, numbers or underscores.'; return; }
+    if (pass.length < 6) { msg.textContent = 'Password must be at least 6 characters.'; return; }
+    if (mode === 'register' && pass !== $('authPass2').value) { msg.textContent = 'Passwords do not match.'; return; }
+    var accounts = loadAccounts();
+    if (mode === 'register' && accounts.users[user]) { msg.textContent = 'That username is already taken on this device.'; return; }
+    var label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Please wait…';
+
+    var work;
+    if (mode === 'register') {
+      var salt = randomSalt();
+      work = hashPw(pass, salt).then(function (hash) {
+        var a = loadAccounts();
+        if (a.users[user]) throw new Error('That username is already taken on this device.');
+        a.users[user] = { salt: salt, hash: hash, created: Date.now(), profile: snapshot() };
+        saveAccounts(a);
+        finishLogin(user);
+        persist();
+      });
+    } else {
+      var u = accounts.users[user];
+      work = (u ? hashPw(pass, u.salt) : Promise.resolve(null)).then(function (hash) {
+        if (!u || hash !== u.hash) throw new Error('Wrong username or password.');
+        finishLogin(user);
+        if (u.profile) applyProfileObject(u.profile); else { storeAccountProfile(); persist(); }
+      });
     }
+    work.then(function () {
+      hideLogin();
+      renderHome();
+      renderLibrary();
+    }).catch(function (ex) {
+      msg.textContent = (ex && ex.message) || 'Something went wrong. Try again.';
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = label;
+    });
+  });
+
+  function sessionStorageSafe(guest) {
+    try { if (guest) sessionStorage.setItem('gde-guest', '1'); else sessionStorage.removeItem('gde-guest'); } catch (x) {}
+  }
+  $('btnGuest').addEventListener('click', function () {
+    sessionStorageSafe(true);
+    hideLogin();
+  });
+
+  function logout() {
+    storeAccountProfile();
+    // Clear the personal data so the next person on this device doesn't inherit it.
+    S.account = null;
+    S.fav = [];
+    S.plays = {};
+    S.recent = [];
+    S.settings = Object.assign({}, DEFAULTS);
+    persist();
+    sessionStorageSafe(false);
+    applySettings();
+    syncSettingsUI();
+    renderHome();
+    renderLibrary();
+    showLogin();
+  }
+  $('btnLoginOut').addEventListener('click', function () {
+    if (S.account) logout(); else showLogin();
+  });
+  $('btnAccount').addEventListener('click', function () {
+    if (S.account) navigate('settings'); else showLogin();
+  });
+
+  // ---------- Backup library simulation (admin + editor) ----------
+  $('simBackup').addEventListener('change', function () {
+    simBackup = this.checked;
+    renderLibrary();
+    renderHome();
   });
 
   $('btnReload').addEventListener('click', function () {
@@ -2154,6 +2425,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   S.visits++;
   save();
   routeFromHash();
+  maybeShowLogin();
 })();
 </script>
 </body>
