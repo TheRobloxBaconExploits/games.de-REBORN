@@ -103,7 +103,7 @@ module.exports = async (req, res) => {
       if (!USER_RE.test(u)) return send(400, { error: 'Username must be 3-20 letters, numbers or underscores.' });
       if (BAD.test(u)) return send(400, { error: 'Please choose a different username.' });
       if (!KEY_RE.test(key)) return send(400, { error: 'bad request' });
-      if (!(await underLimit('gde:rl:reg:' + ip, 8, 3600))) return send(429, { error: 'Too many sign-ups from this network. Try again later.' });
+      if (!(await underLimit('gde:rl:reg:' + ip, 100, 3600))) return send(429, { error: 'Too many sign-ups from this network. Try again later.' });
 
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = (await scrypt(key, salt, 32)).toString('hex');
