@@ -1,9 +1,6 @@
 // Vercel serverless function: game requests.
 // Visitors submit requests; the admin and editor panels list and dismiss them.
 // Uses the same Upstash Redis database as api/account.js (no extra setup).
-//
-// Needs the ADMIN_CODE and EDITOR_CODE environment variables you already added in Vercel
-// (the panels send the code you typed at unlock, and it is checked here).
 const crypto = require('crypto');
 
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -35,7 +32,6 @@ function getIp(req) {
   return req.headers['x-real-ip'] || (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
-// Counts a hit; returns false once `limit` is exceeded inside the window.
 async function underLimit(key, limit, windowSec) {
   const n = (await redis([['INCR', key]]))[0];
   if (n === 1) await redis([['EXPIRE', key, windowSec]]);
@@ -69,7 +65,7 @@ module.exports = async (req, res) => {
       let url = String(b.url || '').trim().slice(0, 300);
       if (!name) return send(400, { error: 'Please enter a game name.' });
       if (url && !/^https?:\/\//i.test(url)) url = '';
-      if (!(await underLimit('gde:rl:request:' + ip, 5, 3600))) return send(429, { error: 'You have sent a lot of requests. Try again later.' });
+      if (!(await underLimit('gde:rl:request:' + ip, 100, 3600))) return send(429, { error: 'Too many requests from this network. Try again later.' });
       if ((await redis([['HLEN', KEY]]))[0] >= MAX_REQUESTS) return send(503, { error: 'The request inbox is full right now.' });
       const created = Date.now();
       const id = created.toString(36) + crypto.randomBytes(3).toString('hex');
@@ -78,7 +74,6 @@ module.exports = async (req, res) => {
     }
 
     if (b.action === 'list' || b.action === 'dismiss') {
-      // Guessing the admin code through this endpoint is rate limited (failed tries only).
       const failKey = 'gde:rl:adminfail:' + ip;
       const fails = Number((await redis([['GET', failKey]]))[0] || 0);
       if (fails >= 10) return send(429, { error: 'Too many wrong codes. Try again in 15 minutes.' });
