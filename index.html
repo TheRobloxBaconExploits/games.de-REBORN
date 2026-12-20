@@ -901,7 +901,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   }
 
   var adminUnlocked = false;
-  var CHAT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzbKPygTkMmqJo4LYB03wCP_0tdB-QPJ6tDElh6HN_Y9A2VBLMTnfb2wv1YvsRWNfvlKg/exec';
+  var CHAT_SHEET_URL = '/api/chat';
   var S = { 
     games: [], 
     recent: [], 
@@ -1627,10 +1627,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     }
   });
 
-  // --- chat moderation (client side; the Apps Script enforces the same rules) ---
-  var BAD_WORDS = /\b(fuck\w*|shit\w*|bitch\w*|asshole\w*|cunt\w*|nigg\w+|fag(?:got)?s?|retard\w*)\b/gi;
+  // --- chat link check (client side; /api/chat enforces the same rule, no censoring) ---
   var LINK_RE = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|gg|ly|me|xyz|co|ru|tk)\b/i;
-  function maskBad(str) { return str.replace(BAD_WORDS, function (m) { return new Array(m.length + 1).join('*'); }); }
   var lastChatSent = 0;
 
   function postScript(url, payload) {
@@ -1649,17 +1647,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     e.preventDefault();
     var err = $('chatErr');
     err.textContent = '';
-    var user = maskBad($('chatUser').value.trim().slice(0, 25)) || 'Anonymous';
+    var user = $('chatUser').value.trim().slice(0, 25) || 'Anonymous';
     var text = $('chatText').value.trim().slice(0, 250);
     if (!text) return;
     if (LINK_RE.test(text)) { err.textContent = "Links aren't allowed in chat."; return; }
-    var wait = 3000 - (Date.now() - lastChatSent);
+    var wait = 2000 - (Date.now() - lastChatSent);
     if (wait > 0) { err.textContent = 'Slow down — wait ' + Math.ceil(wait / 1000) + 's.'; return; }
     lastChatSent = Date.now();
     S.chatName = user;
     save();
 
-    postScript(CHAT_SHEET_URL, { action: 'chat', user: user, message: maskBad(text) })
+    postScript(CHAT_SHEET_URL, { action: 'chat', user: user, message: text })
       .then(function () {
         $('chatText').value = '';
         fetchCommunityChat();
@@ -2003,7 +2001,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       .then(function () {
         try { localStorage.setItem(K + '-lastreq', String(Date.now())); } catch (x) {}
         e.target.reset();
-        msg.textContent = 'Thanks! Your request was sent.';
+        msg.textContent = (r && r.replacedDuplicates)
+          ? 'Thanks! Updated existing request (removed ' + r.replacedDuplicates + ' duplicate).'
+          : 'Thanks! Your request was sent.';
       })
       .catch(function (ex) { msg.className = 'msg err'; msg.textContent = (ex && ex.server) ? ex.message : 'Could not send your request. Try again later.'; });
   });
