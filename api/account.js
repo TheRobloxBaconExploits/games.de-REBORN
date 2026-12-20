@@ -156,3 +156,24 @@ module.exports = async (req, res) => {
     return send(500, { error: 'Server error. Try again in a moment.' });
   }
 };
+```[cite: 6]
+
+### `api/requests.js` (100/hr + deletes duplicate requests)
+```javascript
+// Vercel serverless function: game requests.
+// Visitors submit requests; the admin and editor panels list and dismiss them.
+// Uses the same Upstash Redis database as api/account.js (no extra setup).
+//
+// Needs the ADMIN_CODE and EDITOR_CODE environment variables you already added in Vercel
+// (the panels send the code you typed at unlock, and it is checked here).
+const crypto = require('crypto');
+
+const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const IP_SALT = process.env.IP_SALT || 'gamesde-reborn';
+
+const KEY = 'gde:requests';
+const MAX_REQUESTS = 500;
+const BAD = /\b(fuck\w*|shit\w*|bitch\w*|asshole\w*|cunt\w*|nigg\w+|fag(?:got)?s?|retard\w*)\b/gi;
+
+async function redis(commands) {
