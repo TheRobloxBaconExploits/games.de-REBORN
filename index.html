@@ -512,7 +512,8 @@ select {
   .tile { width: calc(50% - .3rem); }
   .tile .art { height: 92px; }
   .tools input { max-width: none; }
-  .set-row { flex-wrap: wrap; }
+  .set-row, .row { flex-wrap: wrap; }
+  .rows { max-width: none; }
   .playbar { padding: .45rem .6rem; }
   #playName { display: none; }
   .embed-notice { flex-direction: column; align-items: flex-start; }
@@ -706,7 +707,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       </div>
 
       <div class="admin-block">
-        <div class="tools"><h2>Game requests</h2><button type="button" class="ghost" id="btnLoadReqs">↻ Refresh</button></div>
+        <div class="tools"><h2 id="reqHeading">Game requests</h2><button type="button" class="ghost" id="btnLoadReqs">↻ Refresh</button></div>
         <div class="rows" id="reqList"></div>
         <div class="msg" id="reqAdminMsg" role="status"></div>
       </div>
@@ -920,7 +921,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   S.firstSeen = {};    // game id -> timestamp first seen (0 = existed before tracking)
   S.syncedOnce = false;
   S.chatName = '';
-  var adminCode = '';  // the code typed at unlock, sent to Apps Script so the server can verify it
+  var adminCode = '';  // the code typed at unlock, sent to the server so it can verify it
+  var REQUESTS_URL = '/api/requests';
   S.account = null;    // { username, token } while logged in
   S.acctDirty = false; // local changes not yet saved to the account
   S.acctSnap = '';     // last profile snapshot known to match the server
@@ -1586,7 +1588,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
     if (v === 'home') renderHome();
     if (v === 'library') renderLibrary();
-    if (v === 'admin') renderManage();
+    if (v === 'admin') { renderManage(); loadRequests(); }
     if (v === 'play') mountPlayer();
     if (v === 'settings') syncSettingsUI();
     window.scrollTo(0, (v === 'library' && prevView === 'play' && libState.back) ? libState.scroll : 0);
@@ -1997,13 +1999,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (urlRaw && !url) { msg.className = 'msg err'; msg.textContent = 'That link does not look valid.'; return; }
     msg.className = 'msg';
     msg.textContent = 'Sending…';
-    postScript(CHAT_SHEET_URL, { action: 'request', name: name, url: url || '' })
+    postScript(REQUESTS_URL, { action: 'submit', name: name, url: url || '' })
       .then(function () {
         try { localStorage.setItem(K + '-lastreq', String(Date.now())); } catch (x) {}
         e.target.reset();
         msg.textContent = 'Thanks! Your request was sent.';
       })
-      .catch(function () { msg.className = 'msg err'; msg.textContent = 'Could not send your request. Try again later.'; });
+      .catch(function (ex) { msg.className = 'msg err'; msg.textContent = (ex && ex.server) ? ex.message : 'Could not send your request. Try again later.'; });
   });
 
   function loadRequests() {
@@ -2011,10 +2013,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     var box = $('reqList');
     $('reqAdminMsg').className = 'msg';
     $('reqAdminMsg').textContent = 'Loading…';
-    postScript(CHAT_SHEET_URL, { action: 'listRequests', code: adminCode })
+    postScript(REQUESTS_URL, { action: 'list', code: adminCode })
       .then(function (r) {
         box.textContent = '';
         var list = Array.isArray(r.requests) ? r.requests : [];
+        $('reqHeading').textContent = list.length ? 'Game requests (' + list.length + ')' : 'Game requests';
         $('reqAdminMsg').textContent = list.length ? '' : 'No requests right now.';
         list.forEach(function (it) {
           var row = document.createElement('div');
@@ -2022,7 +2025,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           var sp = document.createElement('span');
           sp.textContent = it.name;
           var sm = document.createElement('small');
-          sm.textContent = (it.url || 'no link') + (it.timestamp ? ' · ' + it.timestamp : '');
+          sm.textContent = (it.url || 'no link') + (it.created ? ' · ' + new Date(it.created).toLocaleString() : '');
           sp.appendChild(sm);
           var grp = document.createElement('div');
           grp.style.cssText = 'display:flex;gap:.4rem';
@@ -2032,7 +2035,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }));
           grp.appendChild(mkBtn('Dismiss', function () {
-            postScript(CHAT_SHEET_URL, { action: 'dismissRequest', id: it.id, code: adminCode }).then(loadRequests).catch(function () {});
+            postScript(REQUESTS_URL, { action: 'dismiss', id: it.id, code: adminCode }).then(loadRequests).catch(function () {});
           }));
           row.appendChild(sp);
           row.appendChild(grp);
