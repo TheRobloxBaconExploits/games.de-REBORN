@@ -581,7 +581,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     </form>
     <div class="or">or</div>
     <button type="button" class="ghost" id="btnGuest" style="width:100%;justify-content:center">Continue as guest</button>
-    <p class="empty" style="font-size:.8rem;margin-top:.6rem">Guests can play everything. Accounts and guest data are saved in this browser on this device only.</p>
+    <p class="empty" style="font-size:.8rem;margin-top:.6rem">Guests can play everything. Favorites and settings stay on this device only.</p>
   </div>
 </div>
 
@@ -839,7 +839,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     <div class="set-group">
       <h3>Account</h3>
       <div class="set-row">
-        <div><b id="loginState">Guest</b><small id="loginSub">Log in to keep your favorites and settings on this device.</small></div>
+        <div><b id="loginState">Guest</b><small id="loginSub">Log in to keep your favorites and settings across devices.</small></div>
         <button type="button" class="ghost" id="btnLoginOut">Log in</button>
       </div>
     </div>
@@ -921,7 +921,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   S.syncedOnce = false;
   S.chatName = '';
   var adminCode = '';  // the code typed at unlock, sent to Apps Script so the server can verify it
-  S.account = null;    // { username } while logged in (accounts live in this browser)
+  S.account = null;    // { username, token } while logged in
+  S.acctDirty = false; // local changes not yet saved to the account
+  S.acctSnap = '';     // last profile snapshot known to match the server
   var remoteApply = false;
   var simBackup = false; // admin preview of the backup library
   var syncDone = false;  // true once the first sheet sync has finished (or failed)
@@ -1154,7 +1156,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         S.firstSeen = (r.firstSeen && typeof r.firstSeen === 'object') ? r.firstSeen : {};
         S.syncedOnce = !!r.syncedOnce;
         S.chatName = typeof r.chatName === 'string' ? r.chatName : '';
-        S.account = (r.account && r.account.username) ? { username: String(r.account.username) } : null;
+        S.account = (r.account && r.account.token && r.account.username) ? { username: String(r.account.username), token: String(r.account.token) } : null;
+        S.acctDirty = !!r.acctDirty;
+        S.acctSnap = typeof r.acctSnap === 'string' ? r.acctSnap : '';
         S.games = S.games.filter(function (g) { return g.id !== 'demo-reflex'; }); // the old demo game is gone
         S.games.forEach(function (g) { if (!Array.isArray(g.tags)) g.tags = []; if (typeof g.thumb !== 'string') g.thumb = ''; });
       } else {
@@ -1174,7 +1178,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {}
   }
   function save() {
-    if (S.account && !remoteApply) storeAccountProfile();
+    if (S.account && !remoteApply && JSON.stringify(snapshot()) !== S.acctSnap) {
+      S.acctDirty = true;
+      queueAccountPush();
+    }
     persist();
   }
 
@@ -1940,7 +1947,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   });
   $('btnResetAll').addEventListener('click', function () {
     if (!confirm('Reset ALL site data (games, recents, visits, settings) on this device?')) return;
-    try { localStorage.removeItem(K); localStorage.removeItem(ACC_KEY); } catch (e) {}
+    try { localStorage.removeItem(K); } catch (e) {}
     location.reload();
   });
 
@@ -2191,8 +2198,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     reader.readAsText(file);
   });
 
-  // ---------- Accounts (username + password, saved in this browser) ----------
-  var ACC_KEY = K + '-accounts';
+  // ---------- Accounts (username + password, stored on the server: /api/account) ----------
+  var ACCOUNT_URL = '/api/account';
   var USER_RE = /^[a-z0-9_]{3,20}$/;
   var oneOf = function (list) { return function (v) { return list.indexOf(v) !== -1; }; };
   var isBool = function (v) { return typeof v === 'boolean'; };
@@ -2204,30 +2211,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     panicUrl: function (v) { return typeof v === 'string' && !!cleanUrl(v); }
   };
 
-  function loadAccounts() {
-    try {
-      var a = JSON.parse(localStorage.getItem(ACC_KEY));
-      if (a && a.users && typeof a.users === 'object') return a;
-    } catch (e) {}
-    return { users: {} };
-  }
-  function saveAccounts(a) {
-    try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); } catch (e) {}
-  }
-
   // What an account stores: settings, favorites, play counts, recents.
   function snapshot() {
     var plays = {};
     Object.keys(S.plays).sort(function (a, b) { return S.plays[b] - S.plays[a]; }).slice(0, 300)
       .forEach(function (k) { plays[k] = S.plays[k]; });
     return { s: S.settings, f: S.fav.slice(0, 200), p: plays, r: S.recent.slice(0, 14) };
-  }
-  function storeAccountProfile() {
-    if (!S.account) return;
-    var a = loadAccounts(), u = a.users[S.account.username];
-    if (!u) return;
-    u.profile = snapshot();
-    saveAccounts(a);
   }
   function applyProfileObject(d) {
     if (!d || typeof d !== 'object') return;
@@ -2243,33 +2232,67 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       S.plays = p;
     }
     remoteApply = true;
+    S.acctSnap = JSON.stringify(snapshot());
+    S.acctDirty = false;
     save();
     remoteApply = false;
     applySettings();
     syncSettingsUI();
   }
 
-  // Passwords are never stored: only a salted PBKDF2 hash (still local to this browser).
-  function toHex(buf) {
-    return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-  }
-  function randomSalt() {
-    var b = new Uint8Array(16);
-    crypto.getRandomValues(b);
-    return toHex(b);
-  }
-  function hashPw(password, saltHex) {
+  // The browser derives a key from the password, so the real password never leaves this device.
+  function deriveKey(username, password) {
     var enc = new TextEncoder();
-    var salt = new Uint8Array(saltHex.match(/../g).map(function (h) { return parseInt(h, 16); }));
     return crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']).then(function (k) {
-      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: 100000 }, k, 256);
-    }).then(toHex);
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('gamesde:' + username), iterations: 100000 }, k, 256);
+    }).then(function (bits) {
+      return Array.from(new Uint8Array(bits)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    });
+  }
+
+  var acctTimer = null;
+  function queueAccountPush() {
+    clearTimeout(acctTimer);
+    acctTimer = setTimeout(pushAccount, 4000);
+  }
+  function pushAccount() {
+    clearTimeout(acctTimer);
+    if (!S.account) return Promise.resolve();
+    var snap = JSON.stringify(snapshot());
+    if (snap === S.acctSnap) { S.acctDirty = false; persist(); return Promise.resolve(); }
+    return fetch(ACCOUNT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'saveProfile', token: S.account.token, profile: snap }),
+      keepalive: snap.length < 50000
+    }).then(function (res) { return res.json(); }).then(function (r) {
+      if (r && r.expired) { sessionExpired(); return; }
+      if (r && r.ok) { S.acctSnap = snap; S.acctDirty = false; persist(); }
+    }).catch(function () { /* stays dirty; retried on the next change */ });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && S.account && S.acctDirty) pushAccount();
+  });
+
+  function refreshAccount() {
+    if (!S.account) return;
+    if (S.acctDirty) { pushAccount(); return; }
+    postScript(ACCOUNT_URL, { action: 'loadProfile', token: S.account.token }).then(function (r) {
+      if (r.profile) { applyProfileObject(r.profile); renderHome(); renderLibrary(); }
+    }).catch(function (ex) { if (ex && ex.expired) sessionExpired(); });
+  }
+  function sessionExpired() {
+    S.account = null;
+    S.acctDirty = false;
+    persist();
+    renderLoginState();
+    showLogin('Your session expired. Please log in again.');
   }
 
   function renderLoginState() {
     var a = S.account;
     $('loginState').textContent = a ? 'Logged in as ' + a.username : 'Guest';
-    $('loginSub').textContent = a ? 'Your favorites and settings are saved to this account on this device.' : 'Log in to keep your favorites and settings on this device.';
+    $('loginSub').textContent = a ? 'Your favorites and settings are saved to your account.' : 'Log in to keep your favorites and settings across devices.';
     $('btnLoginOut').textContent = a ? 'Log out' : 'Log in';
     $('btnAccount').textContent = a ? '👤 ' + a.username : '👤 Log in';
   }
@@ -2283,7 +2306,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     $('authPass').setAttribute('autocomplete', m === 'register' ? 'new-password' : 'current-password');
     $('authSubmit').textContent = m === 'register' ? 'Create account' : 'Log in';
     $('authHint').hidden = m !== 'register';
-    $('authHint').textContent = 'Username: 3-20 letters, numbers or underscores. Password: at least 6 characters. Accounts are saved in this browser on this device only, and there is no password reset. Your current favorites and settings go into the new account.';
+    $('authHint').textContent = 'Username: 3-20 letters, numbers or underscores. Password: at least 6 characters. There is no password reset, so keep it somewhere safe. Your current favorites and settings are saved to the new account.';
     $('authMsg').textContent = '';
   }
   document.querySelectorAll('#authTabs button').forEach(function (b) {
@@ -2303,18 +2326,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     renderLoginState();
   }
   function maybeShowLogin() {
-    if (S.account && !loadAccounts().users[S.account.username]) { S.account = null; persist(); } // account no longer exists
     renderLoginState();
     var guest = false;
     try { guest = sessionStorage.getItem('gde-guest') === '1'; } catch (x) {}
     if (!S.account && !guest) showLogin();
   }
 
-  function finishLogin(user) {
-    S.account = { username: user };
-    sessionStorageSafe(false);
-    $('authPass').value = '';
-    $('authPass2').value = '';
+  function sessionStorageSafe(guest) {
+    try { if (guest) sessionStorage.setItem('gde-guest', '1'); else sessionStorage.removeItem('gde-guest'); } catch (x) {}
   }
 
   $('authForm').addEventListener('submit', function (e) {
@@ -2326,66 +2345,71 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (!USER_RE.test(user)) { msg.textContent = 'Username must be 3-20 letters, numbers or underscores.'; return; }
     if (pass.length < 6) { msg.textContent = 'Password must be at least 6 characters.'; return; }
     if (mode === 'register' && pass !== $('authPass2').value) { msg.textContent = 'Passwords do not match.'; return; }
-    var accounts = loadAccounts();
-    if (mode === 'register' && accounts.users[user]) { msg.textContent = 'That username is already taken on this device.'; return; }
     var label = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Please wait…';
-
-    var work;
-    if (mode === 'register') {
-      var salt = randomSalt();
-      work = hashPw(pass, salt).then(function (hash) {
-        var a = loadAccounts();
-        if (a.users[user]) throw new Error('That username is already taken on this device.');
-        a.users[user] = { salt: salt, hash: hash, created: Date.now(), profile: snapshot() };
-        saveAccounts(a);
-        finishLogin(user);
+    deriveKey(user, pass).then(function (key) {
+      var payload = { action: mode, username: user, key: key };
+      if (mode === 'register') payload.profile = JSON.stringify(snapshot());
+      return postScript(ACCOUNT_URL, payload);
+    }).then(function (r) {
+      if (!r || !r.token) throw new Error('setup');
+      S.account = { username: r.username || user, token: r.token };
+      $('authPass').value = '';
+      $('authPass2').value = '';
+      sessionStorageSafe(false);
+      if (mode === 'login' && r.profile) {
+        applyProfileObject(r.profile);
+      } else {
+        S.acctSnap = mode === 'register' ? JSON.stringify(snapshot()) : '';
+        S.acctDirty = false;
         persist();
-      });
-    } else {
-      var u = accounts.users[user];
-      work = (u ? hashPw(pass, u.salt) : Promise.resolve(null)).then(function (hash) {
-        if (!u || hash !== u.hash) throw new Error('Wrong username or password.');
-        finishLogin(user);
-        if (u.profile) applyProfileObject(u.profile); else { storeAccountProfile(); persist(); }
-      });
-    }
-    work.then(function () {
+        if (mode === 'login') pushAccount(); // account has no saved profile yet: upload this device's
+      }
       hideLogin();
       renderHome();
       renderLibrary();
     }).catch(function (ex) {
-      msg.textContent = (ex && ex.message) || 'Something went wrong. Try again.';
+      if (ex && ex.server) msg.textContent = ex.message;
+      else if (ex && ex.message === 'setup') msg.textContent = 'The account server is not set up yet. Continue as guest for now.';
+      else msg.textContent = 'Could not reach the account server. Try again, or continue as guest.';
     }).then(function () {
       btn.disabled = false;
       btn.textContent = label;
     });
   });
 
-  function sessionStorageSafe(guest) {
-    try { if (guest) sessionStorage.setItem('gde-guest', '1'); else sessionStorage.removeItem('gde-guest'); } catch (x) {}
-  }
   $('btnGuest').addEventListener('click', function () {
     sessionStorageSafe(true);
     hideLogin();
   });
 
   function logout() {
-    storeAccountProfile();
-    // Clear the personal data so the next person on this device doesn't inherit it.
-    S.account = null;
-    S.fav = [];
-    S.plays = {};
-    S.recent = [];
-    S.settings = Object.assign({}, DEFAULTS);
-    persist();
-    sessionStorageSafe(false);
-    applySettings();
-    syncSettingsUI();
-    renderHome();
-    renderLibrary();
-    showLogin();
+    var before = (S.account && S.acctDirty) ? pushAccount() : Promise.resolve();
+    before.then(function () {
+      var tok = S.account && S.account.token;
+      if (tok) {
+        fetch(ACCOUNT_URL, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'logout', token: tok }), keepalive: true
+        }).catch(function () {});
+      }
+      // Clear the personal data so the next person on this device doesn't inherit it.
+      S.account = null;
+      S.acctDirty = false;
+      S.acctSnap = '';
+      S.fav = [];
+      S.plays = {};
+      S.recent = [];
+      S.settings = Object.assign({}, DEFAULTS);
+      persist();
+      sessionStorageSafe(false);
+      applySettings();
+      syncSettingsUI();
+      renderHome();
+      renderLibrary();
+      showLogin();
+    });
   }
   $('btnLoginOut').addEventListener('click', function () {
     if (S.account) logout(); else showLogin();
@@ -2426,6 +2450,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   save();
   routeFromHash();
   maybeShowLogin();
+  refreshAccount();
 })();
 </script>
 </body>
