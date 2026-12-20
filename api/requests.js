@@ -1,6 +1,3 @@
-// Vercel serverless function: game requests.
-// Visitors submit requests; the admin and editor panels list and dismiss them.
-// Uses the same Upstash Redis database as api/account.js (no extra setup).
 const crypto = require('crypto');
 
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -65,12 +62,29 @@ module.exports = async (req, res) => {
       let url = String(b.url || '').trim().slice(0, 300);
       if (!name) return send(400, { error: 'Please enter a game name.' });
       if (url && !/^https?:\/\//i.test(url)) url = '';
-      if (!(await underLimit('gde:rl:request:' + ip, 100, 3600))) return send(429, { error: 'Too many requests from this network. Try again later.' });
+      if (!(await underLimit('gde:rl:request:' + ip, 100, 3600))) return send(429, { error: 'You have sent a lot of requests. Try again later.' });
       if ((await redis([['HLEN', KEY]]))[0] >= MAX_REQUESTS) return send(503, { error: 'The request inbox is full right now.' });
       const created = Date.now();
       const id = created.toString(36) + crypto.randomBytes(3).toString('hex');
-      await redis([['HSET', KEY, id, JSON.stringify({ id, name, url, created })]]);
-      return send(200, { ok: true });
+      const normName = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const normUrl = url.toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+      const flat = (await redis([['HGETALL', KEY]]))[0] || [];
+      const dupIds = [];
+      for (let i = 0; i < flat.length; i += 2) {
+        try {
+          const item = JSON.parse(flat[i + 1]);
+          const itemName = String(item.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          const itemUrl = String(item.url || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+          if ((normName && itemName === normName) || (normUrl && itemUrl && itemUrl === normUrl)) {
+            dupIds.push(flat[i]);
+          }
+        } catch (e) { /* skip bad entry */ }
+      }
+      const cmds = [];
+      if (dupIds.length) cmds.push(['HDEL', KEY].concat(dupIds));
+      cmds.push(['HSET', KEY, id, JSON.stringify({ id, name, url, created })]);
+      await redis(cmds);
+      return send(200, { ok: true, replacedDuplicates: dupIds.length });
     }
 
     if (b.action === 'list' || b.action === 'dismiss') {
@@ -100,3 +114,4 @@ module.exports = async (req, res) => {
     return send(500, { error: 'Server error. Try again in a moment.' });
   }
 };
+```[cite: 5]
