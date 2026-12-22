@@ -1,101 +1,73 @@
-const { sendJson, handleOptions, readBody, hasRedis, redisCmd, makeToken, hashPasswordKey } = require('./_lib');
+import crypto from 'node:crypto';
+import { supabase, readBody } from './_supabase.js';
 
 const USER_RE = /^[a-z0-9_]{3,20}$/;
-const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
+const hashKey = (k) => crypto.createHash('sha256').update(String(k)).digest('hex');
+const newToken = () => crypto.randomBytes(24).toString('hex');
+const expiresIn30d = () => new Date(Date.now() + 30 * 864e5).toISOString();
 
-async function getUser(username) {
-  const raw = await redisCmd('GET', `gamesde:user:${username}`);
-  if (!raw) return null;
-  try { return typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return null; }
-}
-
-async function getSession(token) {
-  if (!token || typeof token !== 'string') return null;
-  const raw = await redisCmd('GET', `gamesde:sess:${token}`);
-  if (!raw) return null;
-  try { return typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return null; }
-}
-
-function parseProfile(raw) {
-  if (!raw) return null;
-  if (typeof raw === 'object') return raw;
-  try { return JSON.parse(raw); } catch { return null; }
-}
-
-module.exports = async (req, res) => {
-  if (handleOptions(req, res)) return;
-  if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
-
-  if (!hasRedis()) {
-    return sendJson(res, 503, { error: 'Accounts require UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Vercel.' });
-  }
-
-  const body = await readBody(req);
-  const action = String(body.action || '');
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const body = readBody(req);
+  const { action } = body;
 
   if (action === 'register') {
     const username = String(body.username || '').trim().toLowerCase();
-    const key = String(body.key || '');
-    if (!USER_RE.test(username) || key.length < 16) {
-      return sendJson(res, 400, { error: 'Invalid username or password key.' });
-    }
-    const existing = await getUser(username);
-    if (existing) return sendJson(res, 409, { error: 'That username is already taken.' });
+    if (!USER_RE.test(username)) return res.status(400).json({ error: 'Invalid username.' });
+    if (!body.key) return res.status(400).json({ error: 'Missing password key.' });
 
-    const profileObj = parseProfile(body.profile) || {};
-    const record = {
+    const { data: existing } = await supabase.from('accounts').select('username').eq('username', username).maybeSingle();
+    if (existing) return res.status(409).json({ error: 'Username already taken.' });
+
+    const token = newToken();
+    const profile = typeof body.profile === 'string' ? JSON.parse(body.profile) : (body.profile || {});
+    const { error } = await supabase.from('accounts').insert({
       username,
-      keyHash: hashPasswordKey(username, key),
-      profile: profileObj,
-      createdAt: Date.now()
-    };
-    await redisCmd('SET', `gamesde:user:${username}`, JSON.stringify(record));
-
-    const token = makeToken();
-    await redisCmd('SET', `gamesde:sess:${token}`, JSON.stringify({ username }), 'EX', SESSION_TTL_SEC);
-    return sendJson(res, 200, { ok: true, username, token, profile: profileObj });
+      key_hash: hashKey(body.key),
+      profile,
+      token,
+      token_expires_at: expiresIn30d()
+    });
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(200).json({ ok: true, username, token, profile });
   }
 
   if (action === 'login') {
     const username = String(body.username || '').trim().toLowerCase();
-    const key = String(body.key || '');
-    const record = await getUser(username);
-    if (!record || record.keyHash !== hashPasswordKey(username, key)) {
-      return sendJson(res, 401, { error: 'Invalid username or password.' });
+    const { data: acc } = await supabase.from('accounts').select('*').eq('username', username).maybeSingle();
+    if (!acc || acc.key_hash !== hashKey(body.key)) {
+      return res.status(401).json({ error: 'Wrong username or password.' });
     }
-    const token = makeToken();
-    await redisCmd('SET', `gamesde:sess:${token}`, JSON.stringify({ username }), 'EX', SESSION_TTL_SEC);
-    return sendJson(res, 200, { ok: true, username, token, profile: record.profile || null });
+    const token = newToken();
+    await supabase.from('accounts')
+      .update({ token, token_expires_at: expiresIn30d() })
+      .eq('username', username);
+
+    return res.status(200).json({ ok: true, username, token, profile: acc.profile });
   }
 
-  if (action === 'loadProfile') {
-    const sess = await getSession(body.token);
-    if (!sess) return sendJson(res, 401, { error: 'Session expired', expired: true });
-    const record = await getUser(sess.username);
-    if (!record) return sendJson(res, 404, { error: 'Account not found' });
-    return sendJson(res, 200, { ok: true, username: record.username, profile: record.profile || null });
-  }
+  if (action === 'loadProfile' || action === 'saveProfile' || action === 'logout') {
+    const token = String(body.token || '');
+    if (!token) return res.status(401).json({ expired: true, error: 'Session expired.' });
 
-  if (action === 'saveProfile') {
-    const sess = await getSession(body.token);
-    if (!sess) return sendJson(res, 401, { error: 'Session expired', expired: true });
-    const record = await getUser(sess.username);
-    if (!record) return sendJson(res, 404, { error: 'Account not found' });
-
-    const profileObj = parseProfile(body.profile);
-    if (!profileObj || typeof profileObj !== 'object') {
-      return sendJson(res, 400, { error: 'Invalid profile payload.' });
+    const { data: acc } = await supabase.from('accounts').select('*').eq('token', token).maybeSingle();
+    if (!acc || (acc.token_expires_at && new Date(acc.token_expires_at) < new Date())) {
+      return res.status(401).json({ expired: true, error: 'Session expired.' });
     }
-    record.profile = profileObj;
-    record.updatedAt = Date.now();
-    await redisCmd('SET', `gamesde:user:${sess.username}`, JSON.stringify(record));
-    return sendJson(res, 200, { ok: true });
+
+    if (action === 'logout') {
+      await supabase.from('accounts').update({ token: null, token_expires_at: null }).eq('username', acc.username);
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'loadProfile') {
+      return res.status(200).json({ ok: true, profile: acc.profile });
+    }
+    if (action === 'saveProfile') {
+      const profile = typeof body.profile === 'string' ? JSON.parse(body.profile) : (body.profile || {});
+      await supabase.from('accounts').update({ profile }).eq('username', acc.username);
+      return res.status(200).json({ ok: true });
+    }
   }
 
-  if (action === 'logout') {
-    if (body.token) await redisCmd('DEL', `gamesde:sess:${String(body.token)}`);
-    return sendJson(res, 200, { ok: true });
-  }
-
-  return sendJson(res, 400, { error: 'Unknown account action.' });
-};
+  return res.status(400).json({ error: 'Unknown action' });
+}
