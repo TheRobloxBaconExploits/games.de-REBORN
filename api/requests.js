@@ -1,72 +1,46 @@
-const crypto = require('crypto');
-const { sendJson, handleOptions, readBody, isValidAdminCode, hasRedis, redisCmd } = require('./_lib');
+import { supabase, readBody } from './_supabase.js';
 
-const REQ_KEY = 'gamesde:requests:v1';
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const body = readBody(req);
 
-async function readRequests() {
-  if (!hasRedis()) return [];
-  const raw = await redisCmd('GET', REQ_KEY);
-  if (!raw) return [];
-  try {
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeRequests(list) {
-  await redisCmd('SET', REQ_KEY, JSON.stringify(list.slice(0, 300)));
-}
-
-module.exports = async (req, res) => {
-  if (handleOptions(req, res)) return;
-  if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
-
-  const body = await readBody(req);
-  const action = String(body.action || '');
-
-  if (!hasRedis()) {
-    return sendJson(res, 503, { error: 'Requests storage requires UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Vercel.' });
-  }
-
-  if (action === 'submit') {
+  if (body.action === 'submit') {
     const name = String(body.name || '').trim().slice(0, 60);
     const url = String(body.url || '').trim().slice(0, 300);
-    if (!name) return sendJson(res, 400, { error: 'Game name is required.' });
+    if (!name) return res.status(400).json({ error: 'Game name required' });
 
-    const norm = name.toLowerCase();
-    const existing = await readRequests();
-    const dupes = existing.filter((it) => String(it.name || '').trim().toLowerCase() === norm);
-    const filtered = existing.filter((it) => String(it.name || '').trim().toLowerCase() !== norm);
-
-    const entry = {
-      id: crypto.randomBytes(8).toString('hex'),
-      name,
-      url,
-      created: Date.now()
-    };
-    filtered.unshift(entry);
-    await writeRequests(filtered);
-    return sendJson(res, 200, { ok: true, replacedDuplicates: dupes.length });
+    const { error } = await supabase.from('game_requests').insert({ name, url });
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(200).json({ ok: true });
   }
 
-  if (!isValidAdminCode(body.code)) {
-    return sendJson(res, 403, { error: 'Invalid admin code.' });
+  if (body.action === 'list') {
+    if (!process.env.ADMIN_CODE || body.code !== process.env.ADMIN_CODE) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+    const { data, error } = await supabase
+      .from('game_requests')
+      .select('id, name, url, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) return res.status(500).json({ error: error.message });
+    const requests = (data || []).map(r => ({
+      id: r.id,
+      name: r.name,
+      url: r.url,
+      created: r.created_at
+    }));
+    return res.status(200).json({ requests });
   }
 
-  if (action === 'list') {
-    const list = await readRequests();
-    return sendJson(res, 200, { ok: true, requests: list });
+  if (body.action === 'dismiss') {
+    if (!process.env.ADMIN_CODE || body.code !== process.env.ADMIN_CODE) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+    const { error } = await supabase.from('game_requests').delete().eq('id', body.id);
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(200).json({ ok: true });
   }
 
-  if (action === 'dismiss') {
-    const id = String(body.id || '');
-    const list = await readRequests();
-    const next = list.filter((it) => it.id !== id);
-    await writeRequests(next);
-    return sendJson(res, 200, { ok: true });
-  }
-
-  return sendJson(res, 400, { error: 'Unknown action.' });
-};
+  return res.status(400).json({ error: 'Unknown action' });
+}
