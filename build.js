@@ -1,7 +1,7 @@
 // Runs on Vercel at build time: hashes the admin codes from environment
 // variables and writes a deployable copy of index.html into dist/.
-const fs = require('fs');
-const crypto = require('crypto');
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 const sha256 = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 
