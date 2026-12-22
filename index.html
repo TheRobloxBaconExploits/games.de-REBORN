@@ -530,7 +530,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 </head>
 <body>
 <nav>
-  <a href="#home" data-v="home" class="brand">games.de</a>
+  <a href="#home" data-v="home" class="brand" data-games-de-panel>games.de</a>
   <a class="tab" href="#home" data-v="home">🏠 Home</a>
   <a class="tab" href="#library" data-v="library">🔍 Library</a>
   <a class="tab" href="#admin" data-v="admin">➕ Admin</a>
@@ -2456,5 +2456,258 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   refreshAccount();
 })();
 </script>
+
+<!-- games.de Selector / Launcher Panel -->
+<style>
+  .gde-panel-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(6, 9, 15, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .gde-panel-backdrop.is-open { display: flex; }
+
+  .gde-panel {
+    width: min(920px, 96vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    background: var(--panel, #101520);
+    border: 1px solid var(--edge, rgba(255, 255, 255, 0.12));
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+    color: var(--ink, #eef2f7);
+    overflow: hidden;
+  }
+
+  .gde-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--edge, rgba(255, 255, 255, 0.09));
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .gde-panel-title {
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.2px;
+  }
+  .gde-panel-hint {
+    font-size: 12px;
+    color: var(--muted, #9aa7b8);
+  }
+  .gde-panel-close {
+    border: 1px solid var(--edge, rgba(255, 255, 255, 0.14));
+    background: var(--card, rgba(255, 255, 255, 0.06));
+    color: var(--ink, #eef2f7);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .gde-panel-close:hover { border-color: var(--lcd, #5b9dff); }
+
+  .gde-panel-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+    padding: 16px 18px 20px;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+
+  .gde-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    text-align: left;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--edge, rgba(255, 255, 255, 0.1));
+    background: var(--card, rgba(255, 255, 255, 0.03));
+    color: var(--ink, #eef2f7);
+    cursor: pointer;
+    transition: transform 120ms ease, border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+    outline: none;
+  }
+  .gde-tile:hover,
+  .gde-tile.is-selected {
+    border-color: var(--lcd, #5b9dff);
+    background: color-mix(in srgb, var(--lcd, #5b9dff) 16%, var(--card, #121218));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--lcd, #5b9dff) 35%, transparent);
+    transform: translateY(-1px);
+  }
+  .gde-tile-title { font-weight: 700; font-size: 14px; }
+  .gde-tile-sub { font-size: 12px; color: var(--muted, #9aa7b8); }
+</style>
+
+<div id="gdePanelBackdrop" class="gde-panel-backdrop" role="dialog" aria-modal="true" aria-label="games.de pages">
+  <div class="gde-panel">
+    <div class="gde-panel-header">
+      <div>
+        <div class="gde-panel-title">games.de</div>
+        <div class="gde-panel-hint">Arrow keys / Scroll to browse · Enter or Click to open · Esc to close</div>
+      </div>
+      <button type="button" class="gde-panel-close" id="gdePanelClose">Close</button>
+    </div>
+    <div class="gde-panel-list" id="gdePanelList" tabindex="0"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const GDE_PAGES = [
+    { id: 'home',     label: '🏠 Home',        sub: 'Favorites, recents & top' },
+    { id: 'library',  label: '🔍 Library',     sub: 'Browse & filter games' },
+    { id: 'admin',    label: '➕ Admin',       sub: 'Manage games & requests' },
+    { id: 'code',     label: '💻 Manual Code', sub: 'Paste & run HTML games' },
+    { id: 'chat',     label: '💬 AI Chat',     sub: 'Game recommendations' },
+    { id: 'settings', label: '⚙️ Settings',    sub: 'Theme, panic key & account' }
+  ];
+
+  const backdrop = document.getElementById('gdePanelBackdrop');
+  const listEl   = document.getElementById('gdePanelList');
+  const closeBtn = document.getElementById('gdePanelClose');
+  if (!backdrop || !listEl) return;
+
+  let selectedIndex = 0;
+  let isOpen = false;
+
+  function openPage(page) {
+    closePanel();
+    const navLink = document.querySelector(`nav a.tab[data-v="${page.id}"]`);
+    if (navLink) {
+      navLink.click();
+    } else {
+      window.location.hash = '#' + page.id;
+    }
+  }
+
+  function renderTiles() {
+    listEl.innerHTML = '';
+    GDE_PAGES.forEach((page, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gde-tile' + (idx === selectedIndex ? ' is-selected' : '');
+      btn.dataset.index = String(idx);
+      btn.innerHTML = `<span class="gde-tile-title">${page.label}</span><span class="gde-tile-sub">${page.sub}</span>`;
+      btn.addEventListener('mouseenter', () => setSelected(idx, false));
+      btn.addEventListener('click', () => {
+        setSelected(idx, false);
+        openPage(page);
+      });
+      listEl.appendChild(btn);
+    });
+  }
+
+  function setSelected(nextIdx, shouldScroll = true) {
+    const count = GDE_PAGES.length;
+    if (!count) return;
+    selectedIndex = ((nextIdx % count) + count) % count;
+
+    const tiles = listEl.querySelectorAll('.gde-tile');
+    tiles.forEach((el, i) => el.classList.toggle('is-selected', i === selectedIndex));
+
+    if (shouldScroll && tiles[selectedIndex]) {
+      tiles[selectedIndex].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  function getColumnsCount() {
+    const tiles = listEl.querySelectorAll('.gde-tile');
+    if (tiles.length < 2) return 1;
+    const firstTop = tiles[0].offsetTop;
+    let cols = 0;
+    for (const el of tiles) {
+      if (el.offsetTop === firstTop) cols++;
+      else break;
+    }
+    return Math.max(1, cols);
+  }
+
+  function openPanel() {
+    const activeTab = document.querySelector('nav a.tab.on');
+    if (activeTab) {
+      const found = GDE_PAGES.findIndex(p => p.id === activeTab.dataset.v);
+      if (found !== -1) selectedIndex = found;
+    }
+    if (!listEl.children.length) renderTiles();
+    isOpen = true;
+    backdrop.classList.add('is-open');
+    setSelected(selectedIndex, true);
+    listEl.focus({ preventScroll: true });
+  }
+
+  function closePanel() {
+    isOpen = false;
+    backdrop.classList.remove('is-open');
+  }
+
+  document.addEventListener('click', (e) => {
+    const trigger = e.target.closest('[data-games-de-panel]');
+    if (!trigger) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openPanel();
+  }, true);
+
+  closeBtn?.addEventListener('click', closePanel);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closePanel();
+  });
+
+  listEl.addEventListener('wheel', (e) => {
+    if (!isOpen || Math.abs(e.deltaY) < 4) return;
+    setSelected(selectedIndex + (e.deltaY > 0 ? 1 : -1), false);
+  }, { passive: true });
+
+  document.addEventListener('keydown', (e) => {
+    if (!isOpen) return;
+    const cols = getColumnsCount();
+    switch (e.key) {
+      case 'ArrowRight':
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setSelected(selectedIndex + 1, true);
+        break;
+      case 'ArrowLeft':
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setSelected(selectedIndex - 1, true);
+        break;
+      case 'ArrowDown':
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setSelected(selectedIndex + cols, true);
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setSelected(selectedIndex - cols, true);
+        break;
+      case 'Enter':
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openPage(GDE_PAGES[selectedIndex]);
+        break;
+      case 'Escape':
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closePanel();
+        break;
+    }
+  }, true);
+})();
+</script>
+
 </body>
 </html>
