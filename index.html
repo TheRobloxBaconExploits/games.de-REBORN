@@ -554,7 +554,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     </div>
   </div>
   <form class="chat-input-area" id="communityChatForm">
-    <input id="chatUser" type="text" placeholder="Your display name" maxlength="25" required style="padding:.4rem .6rem; font-size:.85rem;">
     <div style="display:flex; gap:.4rem;">
       <input id="chatText" type="text" placeholder="Message #general..." maxlength="250" required style="flex:1; padding:.4rem .6rem; font-size:.85rem;">
       <button class="btn" type="submit" style="padding:.4rem .8rem; font-size:.85rem;">Send</button>
@@ -1650,7 +1649,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   // Community Chat Drawer toggles & live sync
   $('openChatDrawerBtn').addEventListener('click', function() {
     $('chatDrawer').classList.add('open');
-    if (!$('chatUser').value) $('chatUser').value = S.chatName;
     fetchCommunityChat();
     if (!chatPollTimer) {
       chatPollTimer = setInterval(fetchCommunityChat, 5000);
@@ -1684,17 +1682,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     e.preventDefault();
     var err = $('chatErr');
     err.textContent = '';
-    var user = $('chatUser').value.trim().slice(0, 25) || 'Anonymous';
     var text = $('chatText').value.trim().slice(0, 250);
     if (!text) return;
     if (LINK_RE.test(text)) { err.textContent = "Links aren't allowed in chat."; return; }
     var wait = 2000 - (Date.now() - lastChatSent);
     if (wait > 0) { err.textContent = 'Slow down — wait ' + Math.ceil(wait / 1000) + 's.'; return; }
     lastChatSent = Date.now();
-    S.chatName = user;
-    save();
 
-    postScript(CHAT_SHEET_URL, { action: 'chat', user: user, message: text })
+    postScript(CHAT_SHEET_URL, { action: 'chat', token: S.account ? S.account.token : '', message: text })
       .then(function () {
         $('chatText').value = '';
         fetchCommunityChat();
@@ -1859,27 +1854,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     chatBox.scrollTop = chatBox.scrollHeight;
 
     try {
-      var systemPrompt = "You are a helpful AI gaming assistant for games.de REBORN, an unblocked web game platform. Help users find unblocked games, suggest titles, or discuss gameplay.";
-      var apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=';
-      var payload = {
-        contents: [{ parts: [{ text: prompt }] }],
-        systemInstruction: { parts: [{ text: systemPrompt }] }
-      };
-
-      var res = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      var result = await res.json();
-      var candidate = result.candidates?.[0];
-      if (candidate && candidate.content?.parts?.[0]?.text) {
-        aiBubble.textContent = candidate.content.parts[0].text;
-      } else {
-        aiBubble.textContent = 'Sorry, I could not generate a response right now.';
-      }
+      var r = await postScript('/api/ai', { prompt: prompt });
+      aiBubble.style.whiteSpace = 'pre-wrap';
+      aiBubble.textContent = r.text;
     } catch (err) {
-      aiBubble.textContent = 'Error communicating with the AI service.';
+      aiBubble.textContent = (err && err.server) ? err.message : 'Error communicating with the AI service.';
     }
     chatBox.scrollTop = chatBox.scrollHeight;
   });
