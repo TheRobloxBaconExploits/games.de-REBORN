@@ -34,7 +34,13 @@ export default async function handler(req, res) {
     }
 
     if (body.action === 'chat') {
-      const user = String(body.user || 'Anonymous').trim().slice(0, 25);
+      // The name comes from the signed-in account, so nobody can type someone else's.
+      let user = 'Anonymous';
+      if (body.token) {
+        const { data: acc } = await supabase.from('accounts')
+          .select('username, token_expires_at').eq('token', String(body.token)).maybeSingle();
+        if (acc && !(acc.token_expires_at && new Date(acc.token_expires_at) < new Date())) user = acc.username;
+      }
       const message = String(body.message || '').trim().slice(0, 250);
       if (!message) return res.status(400).json({ error: 'Empty message' });
       if (LINK_RE.test(message)) return res.status(400).json({ error: "Links aren't allowed in chat." });
