@@ -853,6 +853,42 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     </div>
 
     <div class="set-group">
+      <h3>Flip 3D menu</h3>
+      <div class="set-row">
+        <div><b>Page previews</b><small>Show each page on its card.</small></div>
+        <input type="checkbox" class="sw" data-set="flipPreview" aria-label="Page previews">
+      </div>
+      <div class="set-row">
+        <div><b>Flip speed</b></div>
+        <div class="seg" data-set="flipSpeed"><button type="button" data-val="50">Slow</button><button type="button" data-val="100">Normal</button><button type="button" data-val="200">Fast</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>Open and close</b></div>
+        <div class="seg" data-set="flipOpen"><button type="button" data-val="700">Slow</button><button type="button" data-val="350">Normal</button><button type="button" data-val="150">Fast</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>Tilt</b></div>
+        <div class="seg" data-set="flipTilt"><button type="button" data-val="0">Flat</button><button type="button" data-val="15">Low</button><button type="button" data-val="28">Normal</button><button type="button" data-val="45">Steep</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>Stack spacing</b></div>
+        <div class="seg" data-set="flipSpacing"><button type="button" data-val="60">Tight</button><button type="button" data-val="100">Normal</button><button type="button" data-val="150">Wide</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>Card size</b></div>
+        <div class="seg" data-set="flipSize"><button type="button" data-val="80">Small</button><button type="button" data-val="100">Medium</button><button type="button" data-val="120">Large</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>Depth</b></div>
+        <div class="seg" data-set="flipDepth"><button type="button" data-val="50">Shallow</button><button type="button" data-val="100">Normal</button><button type="button" data-val="175">Deep</button></div>
+      </div>
+      <div class="set-row">
+        <div><b>Background blur</b></div>
+        <div class="seg" data-set="flipBlur"><button type="button" data-val="0">Off</button><button type="button" data-val="12">Normal</button><button type="button" data-val="24">Strong</button></div>
+      </div>
+    </div>
+
+    <div class="set-group">
       <h3>Data</h3>
       <div class="set-actions">
         <button type="button" class="ghost" id="btnClearRecent">Clear recently played</button>
@@ -910,6 +946,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   };
   var playing = null;
   var DEFAULTS = {
+    flipPreview: true, flipSpeed: 100, flipOpen: 350, flipTilt: 28, flipSpacing: 100, flipSize: 100, flipDepth: 100, flipBlur: 12,
     theme: 'dark', accent: 'blue', tileSize: 'm', showBadges: true, showVisits: true,
     anim: true, speed: 100, sort: 'default',
     panicOn: false, panicKey: '`', panicUrl: 'https://clever.com/oauth/authorize?client_id=b51b9fb5d1aac23e5908&redirect_uri=https%3A%2F%2Fsamlidp.clever.com%2Fsaml-chromebook-login-for-sso-profiles%2Foauth&response_type=code&skip=0&district_id=5cd2fa577d9c290001034ba8',
@@ -1856,8 +1893,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var capturingKey = false;
 
+  // Used by the games.de Flip 3D panel to fill a page before previewing it.
+  window.gdePrepare = function (v) {
+    if (v === 'home') renderHome();
+    else if (v === 'library') renderLibrary();
+    else if (v === 'admin') renderManage();
+    else if (v === 'settings') syncSettingsUI();
+  };
+
   function applySettings() {
     var st = S.settings, root = document.documentElement;
+    window.gdeFlipSettings = st;
     var theme = st.theme === 'auto' ? (mq && !mq.matches ? 'light' : 'dark') : st.theme;
     root.setAttribute('data-theme', theme);
     var pal = ACCENTS[st.accent] || ACCENTS.blue;
@@ -2457,110 +2503,30 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 })();
 </script>
 
-<!-- games.de Selector / Launcher Panel -->
+<!-- games.de Selector / Launcher Panel (Flip 3D) -->
 <style>
-  .gde-panel-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 15000;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: rgba(6, 9, 15, 0.72);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-  .gde-panel-backdrop.is-open { display: flex; }
-
-  .gde-panel {
-    width: min(920px, 96vw);
-    max-height: 82vh;
-    display: flex;
-    flex-direction: column;
-    border-radius: 16px;
-    background: var(--panel, #101520);
-    border: 1px solid var(--edge, rgba(255, 255, 255, 0.12));
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
-    color: var(--ink, #eef2f7);
-    overflow: hidden;
-  }
-
-  .gde-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--edge, rgba(255, 255, 255, 0.09));
-    background: rgba(255, 255, 255, 0.02);
-  }
-  .gde-panel-title {
-    font-weight: 800;
-    font-size: 15px;
-    letter-spacing: 0.2px;
-  }
-  .gde-panel-hint {
-    font-size: 12px;
-    color: var(--muted, #9aa7b8);
-  }
-  .gde-panel-close {
-    border: 1px solid var(--edge, rgba(255, 255, 255, 0.14));
-    background: var(--card, rgba(255, 255, 255, 0.06));
-    color: var(--ink, #eef2f7);
-    border-radius: 8px;
-    padding: 6px 10px;
-    cursor: pointer;
-    font-size: 13px;
-  }
-  .gde-panel-close:hover { border-color: var(--lcd, #5b9dff); }
-
-  .gde-panel-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 12px;
-    padding: 16px 18px 20px;
-    overflow-y: auto;
-    scroll-behavior: smooth;
-  }
-
-  .gde-tile {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    text-align: left;
-    padding: 14px 16px;
-    border-radius: 12px;
-    border: 1px solid var(--edge, rgba(255, 255, 255, 0.1));
-    background: var(--card, rgba(255, 255, 255, 0.03));
-    color: var(--ink, #eef2f7);
-    cursor: pointer;
-    transition: transform 120ms ease, border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
-    outline: none;
-  }
-  .gde-tile:hover,
-  .gde-tile.is-selected {
-    border-color: var(--lcd, #5b9dff);
-    background: color-mix(in srgb, var(--lcd, #5b9dff) 16%, var(--card, #121218));
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--lcd, #5b9dff) 35%, transparent);
-    transform: translateY(-1px);
-  }
-  .gde-tile-title { font-weight: 700; font-size: 14px; }
-  .gde-tile-sub { font-size: 12px; color: var(--muted, #9aa7b8); }
+  .gde-flip { position: fixed; inset: 0; z-index: 15000; display: none; overflow: hidden; touch-action: none; }
+  .gde-flip.is-open { display: block; }
+  .gde-shade { position: absolute; inset: 0; background: rgba(6,9,15,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .gde-stage { position: absolute; inset: 0; outline: none; }
+  .gde-card { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; padding: 0; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.45); border-radius: 10px; background: var(--panel); color: var(--ink);
+    box-shadow: 0 14px 40px rgba(0,0,0,.55); will-change: transform; }
+  .gde-bar { padding: 8px 12px; text-align: left; font-weight: 700; background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,.06)); }
+  .gde-face { flex: 1; display: grid; place-content: center; gap: 8px; }
+  .gde-view { position: relative; flex: 1; overflow: hidden; background: var(--bg); text-align: left; pointer-events: none; }
+  .gde-view[hidden], .gde-face[hidden] { display: none; }
+  .gde-icon { font-size: clamp(48px, 9vw, 104px); line-height: 1.1; }
+  .gde-sub { color: var(--muted); }
+  .gde-caption { position: absolute; left: 0; right: 0; bottom: calc(5% + env(safe-area-inset-bottom, 0px)); text-align: center; color: #fff; font-size: 20px; font-weight: 700; pointer-events: none; text-shadow: 0 2px 4px #000; }
+  .gde-close { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.5); color: #fff; }
 </style>
 
-<div id="gdePanelBackdrop" class="gde-panel-backdrop" role="dialog" aria-modal="true" aria-label="games.de pages">
-  <div class="gde-panel">
-    <div class="gde-panel-header">
-      <div>
-        <div class="gde-panel-title">games.de</div>
-        <div class="gde-panel-hint">Arrow keys / Scroll to browse · Enter or Click to open · Esc to close</div>
-      </div>
-      <button type="button" class="gde-panel-close" id="gdePanelClose">Close</button>
-    </div>
-    <div class="gde-panel-list" id="gdePanelList" tabindex="0"></div>
-  </div>
+<div id="gdeFlip" class="gde-flip" role="dialog" aria-modal="true" aria-label="games.de pages">
+  <div class="gde-shade"></div>
+  <div class="gde-stage" id="gdeStage" tabindex="-1"></div>
+  <div class="gde-caption" id="gdeCaption" aria-live="polite"></div>
+  <button type="button" class="gde-close" id="gdeClose">Close</button>
 </div>
 
 <script>
@@ -2574,138 +2540,204 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     { id: 'settings', label: '⚙️ Settings',    sub: 'Theme, panic key & account' }
   ];
 
-  const backdrop = document.getElementById('gdePanelBackdrop');
-  const listEl   = document.getElementById('gdePanelList');
-  const closeBtn = document.getElementById('gdePanelClose');
-  if (!backdrop || !listEl) return;
+  const root = document.getElementById('gdeFlip');
+  const stage = document.getElementById('gdeStage');
+  const shade = root.querySelector('.gde-shade');
+  const caption = document.getElementById('gdeCaption');
+  const closeBtn = document.getElementById('gdeClose');
+  const N = GDE_PAGES.length;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const mod = (v) => ((v % N) + N) % N;
+  const lerp = (a, b, t) => a + (b - a) * t;
 
-  let selectedIndex = 0;
-  let isOpen = false;
+  let target = 0, scroll = 0, velocity = 0, open = 0, opening = false, raf = 0, last = 0, wheel = 0, touch = null, swiped = false;
 
-  function openPage(page) {
-    closePanel();
-    const navLink = document.querySelector(`nav a.tab[data-v="${page.id}"]`);
-    if (navLink) {
-      navLink.click();
-    } else {
-      window.location.hash = '#' + page.id;
-    }
-  }
+  const cards = GDE_PAGES.map((page, i) => {
+    const [icon, ...words] = page.label.split(' ');
+    const name = words.join(' ');
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'gde-card';
+    el.setAttribute('aria-label', name);
+    el.innerHTML = `<span class="gde-bar">${icon} ${name}</span><span class="gde-view" aria-hidden="true" inert></span><span class="gde-face"><span class="gde-icon">${icon}</span><span class="gde-sub">${page.sub}</span></span>`;
+    el.addEventListener('click', () => { if (!swiped) commit(i); });
+    stage.appendChild(el);
+    const view = el.querySelector('.gde-view');
+    return { el, name, view, face: el.querySelector('.gde-face'), shadow: view.attachShadow({ mode: 'open' }), page: null };
+  });
 
-  function renderTiles() {
-    listEl.innerHTML = '';
-    GDE_PAGES.forEach((page, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'gde-tile' + (idx === selectedIndex ? ' is-selected' : '');
-      btn.dataset.index = String(idx);
-      btn.innerHTML = `<span class="gde-tile-title">${page.label}</span><span class="gde-tile-sub">${page.sub}</span>`;
-      btn.addEventListener('mouseenter', () => setSelected(idx, false));
-      btn.addEventListener('click', () => {
-        setSelected(idx, false);
-        openPage(page);
+  const cfg = () => Object.assign({ flipPreview: true, flipSpeed: 100, flipOpen: 350, flipTilt: 28, flipSpacing: 100, flipSize: 100, flipDepth: 100, flipBlur: 12 }, window.gdeFlipSettings);
+
+  // A scaled copy of each page. The shadow root keeps duplicate IDs away from the real page.
+  function snapshot() {
+    const on = cfg().flipPreview;
+    const css = [...document.querySelectorAll('style')].map((e) => e.textContent).join('\n');
+    cards.forEach((card, i) => {
+      card.view.hidden = !on;
+      card.face.hidden = on;
+      card.shadow.textContent = '';
+      card.page = null;
+      const id = GDE_PAGES[i].id;
+      const source = document.getElementById('v-' + id);
+      if (!on || !source) return;
+      try { if (window.gdePrepare) window.gdePrepare(id); } catch (e) { console.warn(e); }
+      const copy = source.cloneNode(true);
+      const from = source.querySelectorAll('input, textarea, select');
+      copy.querySelectorAll('input, textarea, select').forEach((field, n) => {
+        if (field.type === 'password' || field.type === 'file') return;
+        field.value = from[n].value;
+        if ('checked' in field) field.checked = from[n].checked;
       });
-      listEl.appendChild(btn);
+      copy.querySelectorAll('input[type=password]').forEach((e) => e.removeAttribute('value'));
+      copy.querySelectorAll('script, iframe, video, audio, object, embed').forEach((e) => e.remove());
+      copy.classList.add('on');
+      const style = document.createElement('style');
+      style.textContent = css;
+      card.page = document.createElement('div');
+      card.page.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;width:${root.clientWidth}px`;
+      card.page.appendChild(copy);
+      card.shadow.append(style, card.page);
     });
   }
 
-  function setSelected(nextIdx, shouldScroll = true) {
-    const count = GDE_PAGES.length;
-    if (!count) return;
-    selectedIndex = ((nextIdx % count) + count) % count;
+  // Same numbers as the mod's Flip3D layout: the stack recedes up and to the left.
+  function draw() {
+    const W = root.clientWidth, H = root.clientHeight;
+    const narrow = W < 700;
+    const c = cfg(), size = c.flipSize / 100, spread = c.flipSpacing / 100, deep = c.flipDepth / 100;
+    const w = Math.min(W * (narrow ? .7 : .48), 760) * size, h = Math.min(w * .64, H * .5 * size);
+    const density = Math.min(1, 7 / (N - 1)) * spread;
+    shade.style.backdropFilter = shade.style.webkitBackdropFilter = `blur(${c.flipBlur}px)`;
+    stage.style.perspective = W * .95 + 'px';
+    shade.style.opacity = open;
 
-    const tiles = listEl.querySelectorAll('.gde-tile');
-    tiles.forEach((el, i) => el.classList.toggle('is-selected', i === selectedIndex));
+    const place = (rel) => {
+      const p = { x: W * (narrow ? .08 : .12), y: H * .05, z: 0, o: 1, b: 1 };
+      if (rel >= 0) {
+        p.x -= rel * W * (narrow ? .045 : .065) * density;
+        p.y -= rel * H * .04 * density;
+        p.z = rel * W * .07 * density * deep;
+        p.b = 1 - Math.min(rel * .07, .55);
+      } else {            // Front card flies past the viewer and fades.
+        p.x -= rel * W * .22;
+        p.y -= rel * H * .1;
+        p.z = rel * W * .95 * .45;
+        p.o = (1 + rel) * (1 + rel);
+      }
+      return p;
+    };
 
-    if (shouldScroll && tiles[selectedIndex]) {
-      tiles[selectedIndex].scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
+    cards.forEach(({ el, page }, i) => {
+      if (page) page.style.transform = `scale(${w / W})`;
+      let rel = mod(i - scroll);
+      let p;
+      if (rel > N - 1) {     // Wrapping: leave the front, then reappear at the back.
+        const leaving = rel - N;
+        if (leaving > -.5) p = place(leaving);
+        else { p = place(rel); p.o = -leaving; }
+      } else p = place(rel);
+      el.style.width = w + 'px';
+      el.style.height = h + 'px';
+      el.style.transform = `translate(-50%,-50%) translate3d(${p.x * open}px,${p.y * open}px,${-p.z * open}px) rotateY(${c.flipTilt * open}deg) scale(${lerp(.9, 1, open)})`;
+      el.style.opacity = p.o * open;
+      el.style.filter = `brightness(${lerp(1, p.b, open)})`;
+      el.style.zIndex = Math.round(1000 - p.z);
+      el.tabIndex = i === mod(target) ? 0 : -1;
+    });
   }
 
-  function getColumnsCount() {
-    const tiles = listEl.querySelectorAll('.gde-tile');
-    if (tiles.length < 2) return 1;
-    const firstTop = tiles[0].offsetTop;
-    let cols = 0;
-    for (const el of tiles) {
-      if (el.offsetTop === firstTop) cols++;
-      else break;
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, .05);
+    last = now;
+    // Critically damped spring, as in the mod.
+    const omega = 15 * cfg().flipSpeed / 100;
+    for (let left = dt; left > 0; left -= 1 / 480) {
+      const s = Math.min(left, 1 / 480);
+      velocity += (omega * omega * (target - scroll) - 2 * omega * velocity) * s;
+      scroll += velocity * s;
     }
-    return Math.max(1, cols);
+    open = Math.max(0, Math.min(1, open + (opening ? dt : -dt) * 1000 / cfg().flipOpen));
+    if (still.matches) { scroll = target; velocity = 0; open = opening ? 1 : 0; }
+    draw();
+    const moving = Math.abs(target - scroll) > 1e-3 || Math.abs(velocity) > 1e-2 || (opening ? open < 1 : open > 0);
+    if (!opening && open === 0) root.classList.remove('is-open');
+    raf = moving ? requestAnimationFrame(frame) : 0;
+  }
+
+  function run() {
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+
+  function step(n) {
+    target += n;
+    caption.textContent = cards[mod(target)].name;
+    if (root.contains(document.activeElement) && document.activeElement !== closeBtn) stage.focus({ preventScroll: true });
+    run();
   }
 
   function openPanel() {
-    const activeTab = document.querySelector('nav a.tab.on');
-    if (activeTab) {
-      const found = GDE_PAGES.findIndex(p => p.id === activeTab.dataset.v);
-      if (found !== -1) selectedIndex = found;
-    }
-    if (!listEl.children.length) renderTiles();
-    isOpen = true;
-    backdrop.classList.add('is-open');
-    setSelected(selectedIndex, true);
-    listEl.focus({ preventScroll: true });
+    const active = document.querySelector('nav a.tab.on');
+    const found = GDE_PAGES.findIndex((p) => p.id === (active && active.dataset.v));
+    target = scroll = Math.max(found, 0);
+    velocity = wheel = 0;
+    opening = true;
+    root.classList.add('is-open');
+    snapshot();
+    step(0);
+    draw();
+    stage.focus({ preventScroll: true });
   }
 
   function closePanel() {
-    isOpen = false;
-    backdrop.classList.remove('is-open');
+    opening = false;
+    run();
+  }
+
+  function commit(i) {
+    if (!opening) return;
+    let d = mod(i - target);
+    if (d > N / 2) d -= N;
+    step(d);
+    closePanel();
+    const link = document.querySelector(`nav a.tab[data-v="${GDE_PAGES[i].id}"]`);
+    if (link) link.click(); else location.hash = '#' + GDE_PAGES[i].id;
   }
 
   document.addEventListener('click', (e) => {
-    const trigger = e.target.closest('[data-games-de-panel]');
-    if (!trigger) return;
+    if (!e.target.closest('[data-games-de-panel]')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     openPanel();
   }, true);
 
-  closeBtn?.addEventListener('click', closePanel);
-  backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) closePanel();
+  closeBtn.addEventListener('click', closePanel);
+  stage.addEventListener('click', (e) => { if (e.target === stage && !swiped) closePanel(); });
+
+  root.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    wheel += e.deltaY * (e.deltaMode ? 33 : 1);
+    if (Math.abs(wheel) >= 50) { step(Math.sign(wheel)); wheel = 0; }
+  }, { passive: false });
+
+  root.addEventListener('pointerdown', (e) => { touch = e.clientX; swiped = false; });
+  root.addEventListener('pointerup', (e) => {
+    if (touch === null) return;
+    const dx = e.clientX - touch;
+    touch = null;
+    if (Math.abs(dx) > 40) { swiped = true; step(dx < 0 ? 1 : -1); }
   });
 
-  listEl.addEventListener('wheel', (e) => {
-    if (!isOpen || Math.abs(e.deltaY) < 4) return;
-    setSelected(selectedIndex + (e.deltaY > 0 ? 1 : -1), false);
-  }, { passive: true });
-
   document.addEventListener('keydown', (e) => {
-    if (!isOpen) return;
-    const cols = getColumnsCount();
-    switch (e.key) {
-      case 'ArrowRight':
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setSelected(selectedIndex + 1, true);
-        break;
-      case 'ArrowLeft':
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setSelected(selectedIndex - 1, true);
-        break;
-      case 'ArrowDown':
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setSelected(selectedIndex + cols, true);
-        break;
-      case 'ArrowUp':
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setSelected(selectedIndex - cols, true);
-        break;
-      case 'Enter':
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        openPage(GDE_PAGES[selectedIndex]);
-        break;
-      case 'Escape':
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        closePanel();
-        break;
-    }
+    if (!opening || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.stopImmediatePropagation();   // Keeps site hotkeys quiet while open.
+    if (e.key === 'Escape') { e.preventDefault(); closePanel(); return; }
+    if (e.target === closeBtn && (e.key === 'Enter' || e.key === ' ')) return;
+    const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Tab: e.shiftKey ? -1 : 1 }[e.key];
+    if (move) { e.preventDefault(); step(move); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); commit(mod(target)); }
   }, true);
+
+  addEventListener('resize', () => { if (opening) draw(); });
 })();
 </script>
 
