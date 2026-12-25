@@ -527,6 +527,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 2px;
 }
 </style>
+<style>
+  #adminDrawer { display: flex; flex-direction: column; visibility: hidden; position: fixed; top: 0; right: 0; transform: translateX(105%); width: 360px; max-width: 100vw; height: 100vh; height: 100dvh; background: var(--panel); border-left: 1px solid var(--edge); z-index: 10000; transition: transform .25s ease, visibility 0s .25s; box-shadow: -8px 0 30px rgba(0,0,0,.6); }
+  #adminDrawer.open { transform: none; visibility: visible; transition: transform .25s ease, visibility 0s; }
+  #adminDrawer > .section { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 1rem; }
+  #adminDrawer .row, #adminDrawer .set-row { flex-wrap: wrap; }
+  @media (max-width: 600px) { #adminDrawer { width: 100vw; } }
+  .adm-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 1rem; }
+  .adm-tabs .on { background: var(--ink); color: var(--panel); }
+  #adminPanel .rows, #adminPanel .box { max-width: 44rem; }
+  #adminPanel .row { padding: .7rem .9rem; border-radius: 12px; }
+  #admSearch { width: 100%; max-width: 44rem; margin-bottom: .6rem; padding: .6rem .8rem; border-radius: 10px; }
+</style>
 </head>
 <body>
 <nav>
@@ -541,6 +553,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   <button type="button" class="ghost" id="openChatDrawerBtn">🗨️ Community</button>
   <button type="button" class="ghost" id="btnAccount">👤 Log in</button>
 </nav>
+
+<div id="adminDrawer" aria-label="Admin">
+  <div class="chat-drawer-header">
+    <span>➕ Admin</span>
+    <button type="button" class="ghost" id="closeAdminSide" aria-label="Close admin" style="padding:.2rem .5rem;">✕</button>
+  </div>
+</div>
 
 <div id="chatDrawer" aria-label="Community chat">
   <div class="chat-drawer-header">
@@ -640,6 +659,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <h2 id="panelTitle">Admin Panel</h2>
         <button type="button" class="ghost" id="btnLockAdmin">🔒 Lock Admin</button>
       </div>
+      <div class="adm-tabs" id="admTabs">
+        <button type="button" class="ghost on" data-tab="games">🎮 Games</button>
+        <button type="button" class="ghost" data-tab="inbox">📥 Reports &amp; requests</button>
+        <button type="button" class="ghost" data-tab="chat">💬 Chat</button>
+        <button type="button" class="ghost" data-tab="tools">🛠 Tools</button>
+      </div>
+      <div data-pane="tools" hidden>
       <div class="set-row" style="max-width:34rem">
         <div><b>Simulate backup library</b><small>Shows the fallback library visitors see when no games load. This device only.</small></div>
         <input type="checkbox" class="sw" id="simBackup" aria-label="Simulate backup library">
@@ -662,6 +688,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         </form>
       </div>
 
+      </div>
+      <div data-pane="games">
       <div class="tools" style="margin-top:2rem;">
         <h2 id="formTitle">Add a game</h2>
       </div>
@@ -682,8 +710,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <button type="button" class="ghost" id="btnCheckLinks">🔗 Check links</button>
       </div>
       <div class="msg" id="checkMsg" role="status"></div>
+      <input type="search" id="admSearch" placeholder="Search games by name, site or tag…" aria-label="Search games">
+      <div class="msg" id="admNone" role="status"></div>
       <div class="rows" id="manage"></div>
 
+      </div>
+      <div data-pane="tools" hidden>
       <div class="admin-block">
         <h2>Bulk import</h2>
         <form class="box" id="bulkForm" autocomplete="off">
@@ -705,16 +737,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <div class="msg" id="backupMsg" role="status"></div>
       </div>
 
+      </div>
+      <div data-pane="inbox" hidden>
+      <div class="admin-block">
+        <div class="tools"><h2 id="repHeading">Broken game reports</h2></div>
+        <div class="rows" id="repList"></div>
+      </div>
       <div class="admin-block">
         <div class="tools"><h2 id="reqHeading">Game requests</h2><button type="button" class="ghost" id="btnLoadReqs">↻ Refresh</button></div>
         <div class="rows" id="reqList"></div>
         <div class="msg" id="reqAdminMsg" role="status"></div>
       </div>
 
+      </div>
+      <div data-pane="chat" hidden>
       <div class="admin-block">
         <div class="tools"><h2>Chat moderation</h2><button type="button" class="ghost" id="btnLoadChat">↻ Load messages</button></div>
         <div class="rows" id="modList"></div>
         <div class="msg" id="modMsg" role="status"></div>
+      </div>
       </div>
     </div>
   </div>
@@ -909,6 +950,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     <div class="playbar-right">
       <button type="button" class="ghost" id="btnMute" title="Mute game audio" hidden>🔊 Mute</button>
       <button type="button" class="ghost" id="btnReload" title="Reload game">↻ Reload</button>
+      <button type="button" class="ghost" data-v="admin" title="Open admin beside the game">➕ Admin</button>
+      <button type="button" class="ghost" id="btnPlayChat" title="Community chat">🗨️ Chat</button>
+      <button type="button" class="ghost" id="btnReport" title="Report a broken game">🚩 Report</button>
     </div>
   </div>
   <div class="embed-notice" id="embedNotice" hidden>
@@ -1589,9 +1633,77 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   var views = ['home', 'library', 'admin', 'code', 'chat', 'settings', 'play'];
   var currentView = 'home';
+  function showAdminTab(name) {
+    document.querySelectorAll('#admTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
+    document.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== name; });
+  }
+  $('admTabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) showAdminTab(b.dataset.tab);
+  });
+
+  function filterGames() {
+    var q = $('admSearch').value.trim().toLowerCase(), shown = 0, rows = $('manage').querySelectorAll('.row');
+    rows.forEach(function (row) {
+      var hit = row.querySelector('span').textContent.toLowerCase().indexOf(q) !== -1;
+      row.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    $('admNone').textContent = q && !shown ? 'No games match.' : '';
+  }
+  $('admSearch').addEventListener('input', filterGames);
+  new MutationObserver(filterGames).observe($('manage'), { childList: true });
+
+  // While a game is running, admin opens beside it. The real admin section is moved, not copied.
+  var admBody = $('adminPanel').closest('.section');
+  function openAdminSide() {
+    $('closeChatDrawerBtn').click();
+    clearTimeout(admTimer);
+    $('adminDrawer').appendChild(admBody);
+    $('adminDrawer').classList.add('open');
+    renderManage();
+    loadRequests();
+  }
+  var admTimer = 0;
+  function closeAdminSide(instant) {
+    var drawer = $('adminDrawer');
+    drawer.classList.remove('open');
+    clearTimeout(admTimer);
+    // Wait for the slide-out before moving the content back to the Admin page.
+    var putBack = function () { if (drawer.contains(admBody)) $('v-admin').appendChild(admBody); };
+    if (instant === true) putBack(); else admTimer = setTimeout(putBack, 250);
+  }
+  $('btnPlayChat').addEventListener('click', function () { $('openChatDrawerBtn').click(); });
+  $('closeAdminSide').addEventListener('click', closeAdminSide);
+  $('openChatDrawerBtn').addEventListener('click', closeAdminSide);
+  document.addEventListener('click', function (e) {
+    if (currentView !== 'play' || !e.target.closest('[data-v="admin"]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openAdminSide();
+  }, true);
+
+  $('btnReport').addEventListener('click', function () {
+    var btn = this, g = playing;
+    if (!g) return;
+    var key = K + '-report-' + g.id, last = 0;
+    try { last = +localStorage.getItem(key) || 0; } catch (x) {}
+    if (Date.now() - last < 600000) { alert('You already reported this game. Thanks!'); return; }
+    if (!confirm('Report "' + g.name + '" as broken?')) return;
+    btn.disabled = true;
+    postScript(REQUESTS_URL, { action: 'submit', name: ('[BROKEN] ' + g.name).slice(0, 60), url: g.url || '' })
+      .then(function () {
+        try { localStorage.setItem(key, String(Date.now())); } catch (x) {}
+        alert('Report sent. Thanks!');
+      })
+      .catch(function () { alert('Could not send the report. Try again later.'); })
+      .then(function () { btn.disabled = false; });
+  });
+
   function navigate(v, gameId) {
     if (views.indexOf(v) === -1) v = 'home';
     var prevView = currentView;
+    closeAdminSide(true);
 
     if (v === 'play') {
       if (gameId) {
@@ -2042,8 +2154,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       .then(function (r) {
         box.textContent = '';
         var list = Array.isArray(r.requests) ? r.requests : [];
-        $('reqHeading').textContent = list.length ? 'Game requests (' + list.length + ')' : 'Game requests';
-        $('reqAdminMsg').textContent = list.length ? '' : 'No requests right now.';
+        var isReport = function (it) { return String(it.name).indexOf('[BROKEN] ') === 0; };
+        var reports = list.filter(isReport).length;
+        $('repList').textContent = reports ? '' : 'No broken games reported.';
+        $('repHeading').textContent = 'Broken game reports' + (reports ? ' (' + reports + ')' : '');
+        $('reqHeading').textContent = 'Game requests' + (list.length - reports ? ' (' + (list.length - reports) + ')' : '');
+        $('reqAdminMsg').textContent = list.length > reports ? '' : 'No requests right now.';
         list.forEach(function (it) {
           var row = document.createElement('div');
           row.className = 'row';
@@ -2054,7 +2170,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           sp.appendChild(sm);
           var grp = document.createElement('div');
           grp.style.cssText = 'display:flex;gap:.4rem';
-          grp.appendChild(mkBtn('Add', function () {
+          var broken = isReport(it);
+          if (broken) sp.firstChild.textContent = it.name.slice(9);
+          grp.appendChild(mkBtn(broken ? 'Find game' : 'Add', function () {
+            showAdminTab('games');
+            if (broken) { $('admSearch').value = it.name.slice(9); filterGames(); $('admSearch').scrollIntoView({ block: 'center' }); return; }
             $('aName').value = it.name || '';
             $('aUrl').value = it.url || '';
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2064,7 +2184,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           }));
           row.appendChild(sp);
           row.appendChild(grp);
-          box.appendChild(row);
+          (broken ? $('repList') : box).appendChild(row);
         });
       })
       .catch(function (ex) {
