@@ -2023,7 +2023,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     msg.className = 'msg';
     msg.textContent = 'Sending…';
     postScript(REQUESTS_URL, { action: 'submit', name: name, url: url || '' })
-      .then(function () {
+      .then(function (r) {
         try { localStorage.setItem(K + '-lastreq', String(Date.now())); } catch (x) {}
         e.target.reset();
         msg.textContent = (r && r.replacedDuplicates)
@@ -2060,7 +2060,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }));
           grp.appendChild(mkBtn('Dismiss', function () {
-            postScript(REQUESTS_URL, { action: 'dismiss', id: it.id, code: adminCode }).then(loadRequests).catch(function () {});
+            postScript(REQUESTS_URL, { action: 'dismiss', id: it.id, code: adminCode }).then(loadRequests).catch(function (ex) { $('reqAdminMsg').className = 'msg err'; $('reqAdminMsg').textContent = 'Could not dismiss (' + ex.message + ').'; });
           }));
           row.appendChild(sp);
           row.appendChild(grp);
