@@ -831,6 +831,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <div><b>Show visit counter</b></div>
         <input type="checkbox" class="sw" data-set="showVisits" aria-label="Show visit counter">
       </div>
+      <div class="set-row">
+        <div><b>Custom cursor</b><small>Turn off to use your normal mouse pointer.</small></div>
+        <input type="checkbox" class="sw" data-set="customCursor" aria-label="Custom cursor">
+      </div>
     </div>
 
     <div class="set-group">
@@ -990,7 +994,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   var playing = null;
   var DEFAULTS = {
     flipPreview: true, flipSpeed: 100, flipOpen: 350, flipTilt: 28, flipSpacing: 100, flipSize: 100, flipDepth: 100, flipBlur: 12,
-    theme: 'dark', accent: 'blue', tileSize: 'm', showBadges: true, showVisits: true,
+    theme: 'dark', accent: 'blue', tileSize: 'm', showBadges: true, showVisits: true, customCursor: true,
     anim: true, speed: 100, sort: 'default',
     panicOn: false, panicKey: '`', panicUrl: 'https://clever.com/oauth/authorize?client_id=b51b9fb5d1aac23e5908&redirect_uri=https%3A%2F%2Fsamlidp.clever.com%2Fsaml-chromebook-login-for-sso-profiles%2Foauth&response_type=code&skip=0&district_id=5cd2fa577d9c290001034ba8',
     confirmLeave: false
@@ -2353,7 +2357,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   var isBool = function (v) { return typeof v === 'boolean'; };
   var VALID = {
     theme: oneOf(['dark', 'light', 'auto']), accent: oneOf(Object.keys(ACCENTS)), tileSize: oneOf(['s', 'm', 'l']),
-    showBadges: isBool, showVisits: isBool, anim: isBool, speed: oneOf([50, 100, 200]), sort: oneOf(['default', 'az', 'za']),
+    showBadges: isBool, showVisits: isBool, customCursor: isBool, anim: isBool, speed: oneOf([50, 100, 200]), sort: oneOf(['default', 'az', 'za']),
     panicOn: isBool, confirmLeave: isBool,
     panicKey: function (v) { return typeof v === 'string' && v.length > 0 && v.length <= 12; },
     panicUrl: function (v) { return typeof v === 'string' && !!cleanUrl(v); }
@@ -2840,5 +2844,166 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 })();
 </script>
 
+<!-- MagicBento (plain JS version). Paste this whole block just above </body>. -->
+<style>
+  .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 12px;
+    max-width: 1200px; margin: 0 auto; padding: 1.5rem 1.25rem 0; width: 100%; }
+  .bento .mb { display: flex; flex-direction: column; justify-content: flex-end; gap: .25rem; padding: 18px; text-align: left;
+    border: 1px solid var(--edge); border-radius: 20px; background: var(--card); color: var(--ink); text-decoration: none; }
+  .bento .mb b { font-size: 1.05rem; }
+  .bento .mb small { color: var(--muted); font-size: .82rem; }
+  .bento .mb i { font-style: normal; font-size: 1.8rem; margin-bottom: auto; }
+  .bento .big { grid-column: span 2; grid-row: span 2; }
+  .bento .big i { font-size: 4rem; }
+  .bento .big b { font-size: 1.6rem; }
+
+  .mb, .tile { position: relative; }
+  /* ::before = light inside the card, ::after = glowing edge */
+  .mb::before, .mb::after, .tile::before, .tile::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .25s; }
+  .mb::before, .tile::before {
+    background: radial-gradient(300px circle at var(--mx) var(--my), color-mix(in srgb, var(--lcd) 16%, transparent), transparent 70%); }
+  .mb::after, .tile::after {
+    padding: 2px; background: radial-gradient(225px circle at var(--mx) var(--my), var(--lcd), transparent 70%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .mb:hover::before, .tile:hover::before, .mb.near::after, .tile.near::after { opacity: 1; }
+
+  @media (max-width: 640px) {
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 120px; padding: 1rem .85rem 0; }
+    .bento .big { grid-row: span 1; }
+    .bento .big i { font-size: 1.8rem; }
+  }
+</style>
+<script>
+(() => {
+  const init = () => {
+  const hero = document.querySelector('#v-home .hero');
+  if (!hero) return console.warn('MagicBento: paste this into index.html, just above </body>.');
+  const bento = document.createElement('div');
+  bento.className = 'bento';
+  bento.innerHTML = `
+    <a class="mb big" href="#library" data-v="library"><i>🎮</i><b>Game library</b><small>Browse and filter every game</small></a>
+    <button type="button" class="mb" data-press="btnRandom"><i>🎲</i><b>Random</b><small>Play something now</small></button>
+    <a class="mb" href="#chat" data-v="chat"><i>💬</i><b>AI chat</b><small>Get a recommendation</small></a>
+    <button type="button" class="mb" data-press="openChatDrawerBtn"><i>🗨️</i><b>Community</b><small>Talk in #general</small></button>
+    <a class="mb" href="#code" data-v="code"><i>💻</i><b>Manual code</b><small>Paste an HTML game</small></a>`;
+  hero.after(bento);
+  bento.querySelectorAll('[data-press]').forEach((b) =>
+    b.addEventListener('click', () => document.getElementById(b.dataset.press).click()));
+
+  // Cursor light, shared by the bento cards and every game tile.
+  let x = 0, y = 0, queued = false;
+  function paint() {
+    queued = false;
+    document.querySelectorAll('.view.on .mb, .view.on .tile').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const near = x > r.left - 150 && x < r.right + 150 && y > r.top - 150 && y < r.bottom + 150;
+      el.classList.toggle('near', near);
+      if (near) {
+        el.style.setProperty('--mx', (x - r.left) + 'px');
+        el.style.setProperty('--my', (y - r.top) + 'px');
+      }
+    });
+  }
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; x = e.clientX; y = e.clientY; queue(); }, { passive: true });
+  addEventListener('scroll', queue, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { x = y = -9999; queue(); });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+<!-- TargetCursor (plain JS version) -->
+<style>
+  .tc { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; mix-blend-mode: difference; opacity: 0; transition: opacity .15s; }
+  .tc i, .tc b, .tc span { position: absolute; top: 0; left: 0; }
+  .tc i { width: 12px; height: 12px; box-sizing: border-box; border: solid #fff; border-width: 3px 0 0 3px; transform-origin: 0 0; }
+  .tc b { width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+  .tc span { color: #fff; font: 500 12px/1 Tahoma, sans-serif; white-space: nowrap; }
+  html.tc-on, html.tc-on * { cursor: none !important; }
+  html.tc-on textarea, html.tc-on input:not([type=checkbox]) { cursor: text !important; }
+</style>
+<script>
+(() => {
+  const init = () => {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const TARGETS = 'a[href], button, .tile, summary, select, input.sw, .cursor-target';
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const root = document.createElement('div');
+    root.className = 'tc';
+    root.setAttribute('aria-hidden', 'true');
+    root.innerHTML = '<i></i><i></i><i></i><i></i><b></b><span></span>';
+    document.body.appendChild(root);
+    const corners = root.querySelectorAll('i'), dot = root.querySelector('b'), label = root.querySelector('span');
+    const Q = Math.PI / 2;
+    let px = 0, py = 0, inside = false, down = false, target = null, lockAngle = 0, radius = 0;
+    let x = 0, y = 0, w = 18, h = 18, a = 0, press = 1, last = performance.now();
+
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (!inside) { x = e.clientX; y = e.clientY; }
+      px = e.clientX; py = e.clientY; inside = true;
+    }, { passive: true });
+    addEventListener('pointerdown', () => { down = true; });
+    addEventListener('pointerup', () => { down = false; });
+    const leave = () => { inside = down = false; };
+    document.documentElement.addEventListener('pointerleave', leave);
+    addEventListener('blur', leave);
+
+    function frame(now) {
+      const dt = Math.min((now - last) / 1000, .05);
+      last = now;
+      const under = inside ? document.elementFromPoint(px, py) : null;
+      // Games run in iframes, which the page cannot track, so step aside there.
+      const enabled = (window.gdeFlipSettings || {}).customCursor !== false; // Settings > Appearance
+      const show = enabled && !!under && under.tagName !== 'IFRAME';
+      root.style.opacity = show ? 1 : 0;
+      document.documentElement.classList.toggle('tc-on', show);
+      const next = show ? under.closest(TARGETS) : null;
+      if (next !== target) {
+        target = next;
+        if (target) {
+          lockAngle = Math.round(a / Q) * Q;
+          radius = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
+        }
+      }
+      const k = 1 - Math.exp(-dt * 18);
+      let gx = px, gy = py, gw = 18, gh = 18, r = 2;
+      if (target) {
+        const box = target.getBoundingClientRect();
+        const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+        gx = cx + (px - cx) * .08; gy = cy + (py - cy) * .08;
+        gw = box.width / 2 + 6; gh = box.height / 2 + 6;
+        if (Math.abs(Math.round(lockAngle / Q)) % 2) [gw, gh] = [gh, gw];
+        r = Math.min(radius + 6, 12);
+        a += (lockAngle - a) * k;
+      } else if (!still) a += dt * Math.PI; // one turn every 2 seconds
+      const follow = target ? k : 1 - Math.exp(-dt * 45);
+      x += (gx - x) * follow; y += (gy - y) * follow;
+      w += (gw - w) * k; h += (gh - h) * k;
+      press += ((down ? .86 : 1) - press) * k;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy], i) => {
+        const lx = sx * w * press, ly = sy * h * press;
+        corners[i].style.transform = `translate(${x + lx * cos - ly * sin}px, ${y + lx * sin + ly * cos}px) rotate(${a + i * Q}rad)`;
+        corners[i].style.borderTopLeftRadius = r + 'px';
+      });
+      dot.style.transform = `translate(${px - 2}px, ${py - 2}px) scale(${press})`;
+      const text = target ? target.getAttribute('data-cursor-label') || (target.classList.contains('tile') ? 'Play' : '') : '';
+      label.textContent = text;
+      if (text) {
+        const box = target.getBoundingClientRect();
+        label.style.transform = `translate(${box.left - 6}px, ${box.top - 24}px)`;
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
 </body>
 </html>
