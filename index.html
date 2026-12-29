@@ -542,7 +542,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 </head>
 <body>
 <nav>
-  <a href="#home" data-v="home" class="brand" data-games-de-panel>games.de</a>
+  <a href="#home" data-v="home" class="brand" data-games-de-panel aria-label="games.de"><span class="neon-logo" id="neonLogo" aria-hidden="true"><b>games.de</b></span></a>
   <a class="tab" href="#home" data-v="home">🏠 Home</a>
   <a class="tab" href="#library" data-v="library">🔍 Library</a>
   <a class="tab" href="#admin" data-v="admin">➕ Admin</a>
@@ -831,10 +831,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <div><b>Show visit counter</b></div>
         <input type="checkbox" class="sw" data-set="showVisits" aria-label="Show visit counter">
       </div>
-      <div class="set-row">
-        <div><b>Custom cursor</b><small>Turn off to use your normal mouse pointer.</small></div>
-        <input type="checkbox" class="sw" data-set="customCursor" aria-label="Custom cursor">
-      </div>
     </div>
 
     <div class="set-group">
@@ -994,7 +990,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   var playing = null;
   var DEFAULTS = {
     flipPreview: true, flipSpeed: 100, flipOpen: 350, flipTilt: 28, flipSpacing: 100, flipSize: 100, flipDepth: 100, flipBlur: 12,
-    theme: 'dark', accent: 'blue', tileSize: 'm', showBadges: true, showVisits: true, customCursor: true,
+    theme: 'dark', accent: 'blue', tileSize: 'm', showBadges: true, showVisits: true,
     anim: true, speed: 100, sort: 'default',
     panicOn: false, panicKey: '`', panicUrl: 'https://clever.com/oauth/authorize?client_id=b51b9fb5d1aac23e5908&redirect_uri=https%3A%2F%2Fsamlidp.clever.com%2Fsaml-chromebook-login-for-sso-profiles%2Foauth&response_type=code&skip=0&district_id=5cd2fa577d9c290001034ba8',
     confirmLeave: false
@@ -1949,6 +1945,36 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     $('cMsg').textContent = 'Saved ' + name + ' to your Library.';
   });
 
+  // ---------- AI chat (Gemini, called straight from the browser) ----------
+  // This key is public: anyone who views the page source can copy it.
+  var GEMINI_KEY = 'AQ.Ab8RN6JM-eH9E3uVIfCbEpGPwQxqH3B-feA-1T5YOQzoruurSg';
+  var GEMINI_MODEL = 'gemini-3.5-flash-lite';
+  var aiHistory = [];
+
+  async function askGemini(prompt) {
+    if (GEMINI_KEY.indexOf('PASTE_') === 0) throw new Error('No API key yet. Put it in GEMINI_KEY in index.html.');
+    var turns = aiHistory.concat({ role: 'user', parts: [{ text: prompt }] });
+    var names = (S.games || []).slice(0, 300).map(function (g) { return g.name; }).join(', ');
+    var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: 'You are the helper on games.de, a browser game site. Keep answers short, friendly, plain text and suitable for all ages. When recommending games, only use names from this list: ' + names }] },
+        contents: turns,
+        safetySettings: ['HARASSMENT', 'HATE_SPEECH', 'SEXUALLY_EXPLICIT', 'DANGEROUS_CONTENT'].map(function (c) {
+          return { category: 'HARM_CATEGORY_' + c, threshold: 'BLOCK_LOW_AND_ABOVE' };
+        })
+      })
+    });
+    var data = await res.json();
+    if (!res.ok) throw new Error('Gemini error ' + res.status + ': ' + ((data.error && data.error.message) || 'unknown'));
+    var parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+    var text = parts.map(function (p) { return p.thought ? '' : p.text || ''; }).join('').trim();
+    if (!text) throw new Error('No answer came back. Try asking another way.');
+    aiHistory = turns.concat({ role: 'model', parts: [{ text: text }] }).slice(-10);
+    return text;
+  }
+
   $('chatForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var inputEl = $('chatInput');
@@ -1970,11 +1996,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     chatBox.scrollTop = chatBox.scrollHeight;
 
     try {
-      var r = await postScript('/api/ai', { prompt: prompt });
+      var answer = await askGemini(prompt);
       aiBubble.style.whiteSpace = 'pre-wrap';
-      aiBubble.textContent = r.text;
+      aiBubble.textContent = answer;
     } catch (err) {
-      aiBubble.textContent = (err && err.server) ? err.message : 'Error communicating with the AI service.';
+      aiBubble.textContent = (err && err.message) || 'Error communicating with the AI service.';
     }
     chatBox.scrollTop = chatBox.scrollHeight;
   });
@@ -2357,7 +2383,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   var isBool = function (v) { return typeof v === 'boolean'; };
   var VALID = {
     theme: oneOf(['dark', 'light', 'auto']), accent: oneOf(Object.keys(ACCENTS)), tileSize: oneOf(['s', 'm', 'l']),
-    showBadges: isBool, showVisits: isBool, customCursor: isBool, anim: isBool, speed: oneOf([50, 100, 200]), sort: oneOf(['default', 'az', 'za']),
+    showBadges: isBool, showVisits: isBool, anim: isBool, speed: oneOf([50, 100, 200]), sort: oneOf(['default', 'az', 'za']),
     panicOn: isBool, confirmLeave: isBool,
     panicKey: function (v) { return typeof v === 'string' && v.length > 0 && v.length <= 12; },
     panicUrl: function (v) { return typeof v === 'string' && !!cleanUrl(v); }
@@ -2957,8 +2983,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       last = now;
       const under = inside ? document.elementFromPoint(px, py) : null;
       // Games run in iframes, which the page cannot track, so step aside there.
-      const enabled = (window.gdeFlipSettings || {}).customCursor !== false; // Settings > Appearance
-      const show = enabled && !!under && under.tagName !== 'IFRAME';
+      const show = !!under && under.tagName !== 'IFRAME';
       root.style.opacity = show ? 1 : 0;
       document.documentElement.classList.toggle('tc-on', show);
       const next = show ? under.closest(TARGETS) : null;
@@ -3003,6 +3028,256 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+</script>
+<!-- NeonLogo from React Bits, ported to plain JS (text only) -->
+<style>
+  .neon-logo { display: inline-block; position: relative; }
+  .neon-logo canvas { position: absolute; left: -8px; top: -8px; width: calc(100% + 16px); height: calc(100% + 16px); pointer-events: none; }
+  .neon-logo.ready b { color: transparent; }
+  .neon-logo b { font-weight: inherit; }
+</style>
+<script>
+(() => {
+  const S = { text: 'games.de', colors: ['#ff0000', '#000000'],
+    heat: 0.78, radius: 1.5, softness: 0.25, swell: 0.1, speed: 2 };
+  const box = document.getElementById('neonLogo');
+  if (!box) return;
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+  if (!gl) return; // the plain text stays
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const smooth = (v) => v * v * (3 - 2 * v);
+
+  const VERTEX = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+  const FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uField, uPalette;
+uniform vec2 uRes;
+uniform vec3 uBase, uHand, uRadii;
+uniform float uGain, uGrow, uCool, uSwell, uFlareWidth;
+uniform vec4 uFlare;
+out vec4 outColor;
+void main() {
+  vec2 frag = gl_FragCoord.xy;
+  float f = min(texture(uField, frag / uRes).r * uGain, 1.0) * uGrow;
+  vec2 dv = frag - uHand.xy;
+  float d2 = dot(dv, dv);
+  float on = uHand.z;
+  float m = 0.0;
+  if (on > 0.002) {
+    f = min(f * (1.0 + uSwell * on * exp(-d2 / (uRadii.z * uRadii.z))), 1.0);
+    float r = sqrt(d2) / uRadii.x;
+    float k = r < 0.45 ? mix(1.0, 0.6, r / 0.45) : mix(0.6, 0.0, clamp((r - 0.45) / 0.55, 0.0, 1.0));
+    f *= 1.0 - uCool * on * k;
+    float t = clamp(1.0 - d2 / (uRadii.y * uRadii.y), 0.0, 1.0);
+    m = on * t * t * (3.0 - 2.0 * t);
+  }
+  if (uFlare.z > 0.0) {
+    float fd = length(frag - uFlare.xy);
+    float lead = clamp((uFlare.z - fd) / uFlareWidth + 0.5, 0.0, 1.0);
+    float trail = clamp((uFlare.w - fd) / uFlareWidth + 0.5, 0.0, 1.0);
+    lead = lead * lead * (3.0 - 2.0 * lead);
+    trail = trail * trail * (3.0 - 2.0 * trail);
+    m = max(m, lead * (1.0 - trail));
+  }
+  vec4 heat = texture(uPalette, vec2((f * 255.0 + 0.5) / 256.0, 0.5));
+  float grey = clamp((f * 255.0 - 70.0) / 45.0, 0.0, 1.0);
+  vec3 rgb = mix(uBase, heat.rgb, m);
+  float alpha = mix(grey, heat.a, m);
+  outColor = vec4(rgb * alpha, alpha);
+}`;
+
+  const program = gl.createProgram();
+  [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]].forEach(([type, src]) => {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(program, sh);
+  });
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const u = (n) => gl.getUniformLocation(program, n);
+  const U = {};
+  ['uField', 'uPalette', 'uRes', 'uBase', 'uHand', 'uRadii', 'uGain', 'uGrow', 'uCool', 'uSwell', 'uFlare', 'uFlareWidth'].forEach((n) => { U[n] = u(n); });
+
+  const texture = (unit) => {
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((p) => gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR));
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((p) => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
+    return t;
+  };
+  texture(0); texture(1); // field, palette
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const FLOOR = 34, stops = S.colors.map(rgb), table = new Uint8Array(1024);
+  for (let i = FLOOR; i < 256; i++) {
+    const x = ((i - FLOOR) / (255 - FLOOR)) * (stops.length - 1);
+    const k = Math.min(stops.length - 2, Math.floor(x));
+    for (let c = 0; c < 3; c++) table[i * 4 + c] = Math.round(stops[k][c] + (stops[k + 1][c] - stops[k][c]) * (x - k));
+    table[i * 4 + 3] = Math.round(255 * clamp((i - FLOOR) / 26, 0, 1));
+  }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, table);
+  gl.uniform1i(U.uField, 0);
+  gl.uniform1i(U.uPalette, 1);
+  // Resting color follows the nav text, so it stays readable in light and dark themes.
+  function syncBase() {
+    const c = getComputedStyle(box).color.match(/[\d.]+/g).slice(0, 3);
+    gl.uniform3fv(U.uBase, c.map((v) => v / 255));
+  }
+
+  // Typical stroke thickness of the lettering, from a distance transform.
+  function strokeWidth(paint, width, height, longest) {
+    const scale = Math.min(1, 220 / longest);
+    const w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    paint(c, 0);
+    const data = c.getImageData(0, 0, w, h).data, far = 1e6, d2 = Math.SQRT2;
+    const dist = new Float32Array(w * h).map((_, i) => (data[i * 4 + 3] > 127 ? far : 0));
+    // one sweep forward, one backward
+    [1, -1].forEach((dir) => {
+      for (let n = 0; n < w * h; n++) {
+        const i = dir > 0 ? n : w * h - 1 - n;
+        if (!dist[i]) continue;
+        const x = i % w, y = (i / w) | 0, px = x - dir, py = y - dir;
+        let v = dist[i];
+        if (px >= 0 && px < w) v = Math.min(v, dist[i - dir] + 1);
+        if (py >= 0 && py < h) {
+          v = Math.min(v, dist[i - dir * w] + 1);
+          [-1, 1].forEach((s) => { if (x + s >= 0 && x + s < w) v = Math.min(v, dist[i - dir * w + s] + d2); });
+        }
+        dist[i] = v;
+      }
+    });
+    const inside = Array.from(dist).filter((v) => v > 0 && v < far).sort((a, b) => a - b);
+    return inside.length ? (2 * inside[Math.floor(inside.length * 0.92)]) / scale : 0;
+  }
+
+  let W = 1, H = 1, ratio = 1, unit = 1, bw = 0, bh = 0;
+
+  // Draws the blurred lettering that the shader thresholds.
+  function buildField() {
+    const width = canvas.width, height = canvas.height;
+    const field = Object.assign(document.createElement('canvas'), { width, height });
+    const c = field.getContext('2d', { willReadFrequently: true });
+    c.fillStyle = '#000'; c.fillRect(0, 0, width, height);
+    // Same font, size and spacing as the original text logo.
+    const css = getComputedStyle(box), px = parseFloat(css.fontSize) * ratio;
+    const setFont = (t) => {
+      t.font = `${css.fontWeight} ${px}px ${css.fontFamily}`;
+      if (css.letterSpacing !== 'normal') t.letterSpacing = parseFloat(css.letterSpacing) * ratio + 'px';
+    };
+    setFont(c);
+    const m = c.measureText(S.text);
+    const left = m.actualBoundingBoxLeft || 0, right = m.actualBoundingBoxRight || m.width;
+    const up = m.actualBoundingBoxAscent || 72, down = m.actualBoundingBoxDescent || 0;
+    bw = left + right; bh = up + down;
+    const x = width / 2 - bw / 2 + left, y = height / 2 + (up - down) / 2;
+    const paint = (t, offset) => { setFont(t); t.fillStyle = '#fff'; t.fillText(S.text, x - offset, y); };
+    unit = Math.sqrt(Math.max(bw * bh, 1)) / 139;
+    const stroke = strokeWidth(paint, width, height, Math.max(bw, bh, 1));
+    const offset = width * 3 + 64;
+    c.shadowColor = '#fff';
+    c.shadowBlur = (6 + S.softness * 16) * (stroke > 0 ? Math.min(unit, stroke / 17) : unit) * 0.35; // less blur so small letters stay separate
+    c.shadowOffsetX = offset;
+    paint(c, offset); paint(c, offset);
+    const data = c.getImageData(0, 0, width, height).data;
+    let peak = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] > peak) peak = data[i];
+    gl.uniform1f(U.uGain, peak ? clamp(235 / peak, 1, 4) : 1);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, field);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  }
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hand = { x: 0, y: 0, tx: 0, ty: 0, power: 0, placed: false };
+  const pointer = { x: 0, y: 0, inside: false };
+  let grow = still ? 1 : 0, drift = 0, release = 1, anchor = null, flare = null, last = 0, raf = 0, visible = true;
+
+  function render() {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const size = unit * S.radius;
+    gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    gl.uniform1f(U.uGrow, smooth(grow));
+    gl.uniform3f(U.uHand, hand.x * ratio, canvas.height - hand.y * ratio, hand.power);
+    gl.uniform3f(U.uRadii, (60 + S.heat * 50) * size, (95 + S.heat * 55) * size, 62 * size);
+    gl.uniform1f(U.uCool, 0.35 + S.heat * 0.55);
+    gl.uniform1f(U.uSwell, 0.75 * S.swell);
+    const fw = 70 * unit;
+    gl.uniform1f(U.uFlareWidth, fw);
+    if (flare) {
+      const fx = flare.x * ratio, fy = flare.y * ratio;
+      const reach = Math.hypot(Math.abs(fx - canvas.width / 2) + bw / 2, Math.abs(fy - canvas.height / 2) + bh / 2) + fw * 1.5;
+      const lead = clamp(flare.age, 0, 1), trail = clamp((flare.age - 0.95) / 1.25, 0, 1);
+      gl.uniform4f(U.uFlare, fx, canvas.height - fy, Math.max(reach * (1 - (1 - lead) ** 2) - fw, 0.001), trail > 0 ? reach * smooth(trail) - fw : -1e6);
+    } else gl.uniform4f(U.uFlare, 0, 0, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function frame(now) {
+    raf = 0;
+    if (!visible || document.hidden) return;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    grow = Math.min(1, grow + dt / 0.9);
+    const drifting = !pointer.inside && !still;
+    let want = 0;
+    if (pointer.inside) {
+      hand.tx = pointer.x; hand.ty = pointer.y;
+      anchor = { x: hand.x, y: hand.y }; release = 0; want = 1;
+    } else if (drifting) {
+      drift += dt * S.speed;
+      release = Math.min(1, release + dt / 1.4);
+      const sx = (canvas.width / 2 + Math.sin(drift * 0.53) * bw * 0.42 + Math.sin(drift * 1.31 + 1.7) * bw * 0.06) / ratio;
+      const sy = (canvas.height / 2 + Math.sin(drift * 0.79 + 0.6) * bh * 0.32) / ratio;
+      const from = anchor || { x: sx, y: sy };
+      hand.tx = from.x + (sx - from.x) * smooth(release);
+      hand.ty = from.y + (sy - from.y) * smooth(release);
+      want = grow;
+    }
+    if (!hand.placed && want) { hand.x = hand.tx; hand.y = hand.ty; hand.placed = true; }
+    const follow = 1 - Math.pow(0.002, dt);
+    hand.x += (hand.tx - hand.x) * follow;
+    hand.y += (hand.ty - hand.y) * follow;
+    hand.power += (want - hand.power) * (1 - Math.pow(0.01, dt));
+    if (flare && (flare.age += dt) >= 2.2) flare = null;
+    render();
+    if (grow < 1 || drifting || flare || Math.abs(want - hand.power) > 0.004 || Math.abs(hand.tx - hand.x) > 0.05 || Math.abs(hand.ty - hand.y) > 0.05) wake();
+    else last = 0;
+  }
+  const wake = () => { if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame); };
+
+  function resize() {
+    if (!box.offsetWidth) return;
+    W = box.offsetWidth + 16; H = box.offsetHeight + 16;
+    ratio = clamp(devicePixelRatio || 1, 2, 3);
+    canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio);
+    syncBase(); buildField(); render(); wake();
+  }
+
+  const locate = (e) => {
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    return { x, y, inside: x >= 0 && y >= 0 && x <= r.width && y <= r.height };
+  };
+  addEventListener('pointermove', (e) => { Object.assign(pointer, locate(e)); wake(); }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { pointer.inside = false; wake(); });
+  box.addEventListener('pointerdown', (e) => { if (e.button === 0 && !still) { flare = { ...locate(e), age: 0 }; wake(); } });
+  document.addEventListener('visibilitychange', () => { last = 0; wake(); });
+  canvas.addEventListener('webglcontextlost', () => { visible = false; box.classList.remove('ready'); canvas.remove(); });
+
+  box.appendChild(canvas);
+  box.classList.add('ready');
+  new ResizeObserver(resize).observe(canvas);
+  new MutationObserver(() => { syncBase(); render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); last = 0; wake(); }).observe(box);
+  document.fonts?.ready.then(resize);
 })();
 </script>
 </body>
