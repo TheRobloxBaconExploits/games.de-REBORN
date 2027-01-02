@@ -842,7 +842,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <div class="seg" data-set="bg"><button type="button" data-val="off">Off</button><button type="button" data-val="dots">Dots</button><button type="button" data-val="stars">Stars</button><button type="button" data-val="aurora">Aurora</button><button type="button" data-val="waves">Waves</button></div>
       </div>
       <div class="set-row">
-        <div><b>React Bits background</b><small id="rbNote">Needs the matching file in the bg folder.</small></div>
+        <div><b>React Bits background</b><small id="rbNote">Ready</small></div>
         <select id="rbSelect" aria-label="React Bits background"><option value="off">None</option><option>FluxLines</option><option>ShapeWaves</option><option>Topography</option><option>Scanner</option><option>Ferrofluid</option><option>LiquidEther</option><option>Antigravity</option><option>LightRays</option><option>PixelBlast</option><option>SoftAurora</option><option>GradientBlinds</option><option>FaultyTerminal</option><option>DotField</option><option>MagnetLines</option><option>Ballpit</option><option>ShapeGrid</option><option>Balatro</option></select>
       </div>
       <div class="set-row">
@@ -3452,7 +3452,7 @@ void main() {
 })();
 </script>
 
-<!-- React Bits backgrounds: runs the original components from bg/Name.jsx -->
+<!-- React Bits backgrounds: pulls from GitHub raw with ./bg/ fallback -->
 <style>
   #rbBg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
   #rbBg > div { position: relative; width: 100%; height: 100%; overflow: hidden; }
@@ -3480,6 +3480,7 @@ void main() {
     ShapeGrid: {},
     Balatro: {}
   };
+  const RAW_BASE = 'https://raw.githubusercontent.com/TheRobloxBaconExploits/games.de-REBORN/refs/heads/main/bg/';
   const CDN = [
     'https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js',
@@ -3495,23 +3496,31 @@ void main() {
   const select = document.getElementById('rbSelect'), note = document.getElementById('rbNote');
   let libs = null, root = null, current = '';
 
+  async function fetchBgSource(name) {
+    const urls = [RAW_BASE + name + '.jsx', './bg/' + name + '.jsx'];
+    let lastStatus = '';
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res.ok) return { source: await res.text(), url };
+        lastStatus = String(res.status);
+      } catch (_) {}
+    }
+    throw new Error('Missing file: ' + name + '.jsx' + (lastStatus ? ' (' + lastStatus + ')' : ''));
+  }
+
   async function show(name) {
     if (root) { root.unmount(); root = null; }
-    note.textContent = 'Needs the matching file in the bg folder.';
+    note.textContent = 'Ready';
     if (!PROPS[name]) return;
     try {
       libs = libs || (async () => { for (const src of CDN) await add(src); })().catch((e) => { libs = null; throw e; });
       await libs;
-      const res = await fetch('./bg/' + name + '.jsx', { cache: 'no-store' });
-      if (!res.ok) throw new Error('Missing file: bg/' + name + '.jsx (' + res.status + ')');
-      let source = await res.text();
+      const { source } = await fetchBgSource(name);
+      let compiledSource = source.replace(/^\s*import\s+['"][^'"]+\.css['"]\s*;?\s*$/gm, '');
 
-      // Strip CSS imports so JSX-only bg/ files do not fail module evaluation
-      source = source.replace(/^\s*import\s+['"][^'"]+\.css['"]\s*;?\s*$/gm, '');
-
-      // Load bare external dependencies via esm.sh
       const depNames = new Set();
-      source.replace(/\bfrom\s+['"]([^.'"][^'"]*)['"]/g, (_, id) => {
+      compiledSource.replace(/\bfrom\s+['"]([^.'"][^'"]*)['"]/g, (_, id) => {
         const pkg = id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0];
         if (pkg !== 'react' && pkg !== 'react-dom') depNames.add(pkg);
       });
@@ -3525,7 +3534,7 @@ void main() {
         }
       }));
 
-      const code = Babel.transform(source, {
+      const code = Babel.transform(compiledSource, {
         presets: ['react'],
         plugins: ['transform-modules-commonjs']
       }).code;
@@ -3544,7 +3553,7 @@ void main() {
       if (name !== current) return;
       root = ReactDOM.createRoot(host);
       root.render(React.createElement(mod.exports.default, PROPS[name]));
-      note.textContent = 'Loaded bg/' + name + '.jsx';
+      note.textContent = 'Loaded ' + name + '.jsx';
     } catch (e) {
       if (name === current) note.textContent = e.message;
     }
@@ -3561,4 +3570,3 @@ void main() {
 </script>
 </body>
 </html>
-```[cite: 2, 3]
