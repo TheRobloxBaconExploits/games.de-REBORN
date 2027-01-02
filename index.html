@@ -818,11 +818,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <div class="cp" id="cp">
         <div class="cp-main">
           <div class="cp-top"><div class="cp-view"></div><div class="cp-sv" aria-label="Saturation and brightness"><i></i></div></div>
-          <input type="range" class="cp-hue" min="0" max="359" aria-label="Hue">
+        <input type="range" class="cp-hue" min="0" max="359" aria-label="Hue">
         </div>
         <div class="cp-side">
-          <label>HEX <span><input class="cp-hex" maxlength="7" spellcheck="false"><button type="button" class="cp-copy">Copy</button></span></label>
-          <div class="cp-vals"><label>RGB<output></output></label><label>CMYK<output></output></label><label>HSV<output></output></label><label>HSL<output></output></label></div>
+        <label>HEX <span><input class="cp-hex" maxlength="7" spellcheck="false"><button type="button" class="cp-copy">Copy</button></span></label>
+        <div class="cp-vals"><label>RGB<output></output></label><label>CMYK<output></output></label><label>HSV<output></output></label><label>HSL<output></output></label></div>
         </div>
       </div>
       <div class="set-row">
@@ -846,7 +846,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <div class="seg" data-set="bg"><button type="button" data-val="off">Off</button><button type="button" data-val="dots">Dots</button><button type="button" data-val="stars">Stars</button><button type="button" data-val="aurora">Aurora</button><button type="button" data-val="waves">Waves</button></div>
       </div>
       <div class="set-row">
-        <div><b>React Bits background</b><small id="rbNote">Ready</small></div>
+        <div><b>React Bits background</b><small id="rbNote">Needs the matching file in the bg folder.</small></div>
         <select id="rbSelect" aria-label="React Bits background"><option value="off">None</option><option>FluxLines</option><option>ShapeWaves</option><option>Topography</option><option>Scanner</option><option>Ferrofluid</option><option>LiquidEther</option><option>Antigravity</option><option>LightRays</option><option>PixelBlast</option><option>SoftAurora</option><option>GradientBlinds</option><option>FaultyTerminal</option><option>DotField</option><option>MagnetLines</option><option>Ballpit</option><option>ShapeGrid</option><option>Balatro</option></select>
       </div>
       <div class="set-row">
@@ -992,9 +992,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 (function () {
   var K = 'gamesde-reborn-v3';
 
+  // SHA-256 hash of the admin code. The placeholder below is replaced at deploy
+  // time by the GitHub Actions workflow using the ADMIN_CODE repository secret.
   var ADMIN_HASH = '__ADMIN_CODE_HASH__';
+  // Second code: opens the admin panel without the Google Sheets API section.
   var EDITOR_HASH = '__EDITOR_CODE_HASH__';
-  var adminRole = null;
+  var adminRole = null; // null | 'full' | 'editor'
 
   async function sha256(str) {
     var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
@@ -1004,11 +1007,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   var adminUnlocked = false;
   var CHAT_SHEET_URL = '/api/chat';
-  var S = {
-    games: [],
-    recent: [],
-    visits: 0,
-    sheetUrl: 'https://script.google.com/macros/s/AKfycbyGr6_KsVHcJkaczLQPvZCG9gzWijb-Fm-GayySVudAdqTezbVfv4Qk7N1BvVXLEGNx/exec'
+  var S = { 
+    games: [], 
+    recent: [], 
+    visits: 0, 
+    sheetUrl: 'https://script.google.com/macros/s/AKfycbyGr6_KsVHcJkaczLQPvZCG9gzWijb-Fm-GayySVudAdqTezbVfv4Qk7N1BvVXLEGNx/exec' 
   };
   var playing = null;
   var DEFAULTS = {
@@ -1019,19 +1022,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     confirmLeave: false
   };
   S.settings = Object.assign({}, DEFAULTS);
-  S.fav = [];
-  S.plays = {};
-  S.firstSeen = {};
+  S.fav = [];          // favorite game ids
+  S.plays = {};        // game id -> play count
+  S.firstSeen = {};    // game id -> timestamp first seen (0 = existed before tracking)
   S.syncedOnce = false;
   S.chatName = '';
-  var adminCode = '';
+  var adminCode = '';  // the code typed at unlock, sent to the server so it can verify it
   var REQUESTS_URL = '/api/requests';
-  S.account = null;
-  S.acctDirty = false;
-  S.acctSnap = '';
+  S.account = null;    // { username, token } while logged in
+  S.acctDirty = false; // local changes not yet saved to the account
+  S.acctSnap = '';     // last profile snapshot known to match the server
   var remoteApply = false;
-  var simBackup = false;
-  var syncDone = false;
+  var simBackup = false; // admin preview of the backup library
+  var syncDone = false;  // true once the first sheet sync has finished (or failed)
   var chatPollTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -1040,6 +1043,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     save();
   }
 
+  // Built-in fallback library, shown when no games can be loaded.
   var BACKUP_RAW = [
     ["Undertale", "https://sleepie.uk/undertale/save_states.html"],
     ["Geometry Dash", "https://ozgames.io/geometry-dash.embed"],
@@ -1172,7 +1176,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         renderLibrary();
         renderHome();
       })
-      .catch(function () {
+      .catch(function (err) {
         syncDone = true;
         renderLibrary();
         renderHome();
@@ -1189,6 +1193,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       .filter(function(g) { return g.type === 'url'; })
       .map(function(g) { return { name: g.name, url: g.url, tags: (g.tags || []).join(', '), thumb: g.thumb || '' }; });
 
+    // Same body as the original version (a plain array of games), so an older Apps Script
+    // still accepts it. The admin code travels in the query string for the newer script to verify.
     var postUrl = S.sheetUrl + (S.sheetUrl.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(adminCode);
     fetch(postUrl, {
       method: 'POST',
@@ -1211,7 +1217,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   }
 
   function fetchCommunityChat() {
-    if (!CHAT_SHEET_URL) return;
+    if (!CHAT_SHEET_URL || document.hidden) return;
     fetch(CHAT_SHEET_URL)
       .then(function(res) { return res.json(); })
       .then(function(data) {
@@ -1239,7 +1245,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           area.scrollTop = area.scrollHeight;
         }
       })
-      .catch(function() {});
+      .catch(function(err) {});
   }
 
   function load() {
@@ -1252,7 +1258,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         if (r.sheetUrl !== undefined) S.sheetUrl = r.sheetUrl;
         S.settings = Object.assign({}, DEFAULTS, r.settings || {});
         delete S.settings.cloak;
-        if (/^https:\/\/classroom\.google\.com\/?$/.test(S.settings.panicUrl)) S.settings.panicUrl = DEFAULTS.panicUrl;
+        if (/^https:\/\/classroom\.google\.com\/?$/.test(S.settings.panicUrl)) S.settings.panicUrl = DEFAULTS.panicUrl; // old default -> new default
         S.fav = Array.isArray(r.fav) ? r.fav : [];
         S.plays = (r.plays && typeof r.plays === 'object') ? r.plays : {};
         S.firstSeen = (r.firstSeen && typeof r.firstSeen === 'object') ? r.firstSeen : {};
@@ -1261,7 +1267,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         S.account = (r.account && r.account.token && r.account.username) ? { username: String(r.account.username), token: String(r.account.token) } : null;
         S.acctDirty = !!r.acctDirty;
         S.acctSnap = typeof r.acctSnap === 'string' ? r.acctSnap : '';
-        S.games = S.games.filter(function (g) { return g.id !== 'demo-reflex'; });
+        S.games = S.games.filter(function (g) { return g.id !== 'demo-reflex'; }); // the old demo game is gone
         S.games.forEach(function (g) { if (!Array.isArray(g.tags)) g.tags = []; if (typeof g.thumb !== 'string') g.thumb = ''; });
       } else {
         seedDefaults();
@@ -1336,7 +1342,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     save();
   }
 
-  var MAX_STAGGERED = 24;
+  var MAX_STAGGERED = 24; // tiles past this all share the last delay, so big libraries stay fast
 
   function tile(g, i) {
     var el = document.createElement('button');
@@ -1475,7 +1481,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     e.textContent = total ? 'No games match that filter.' : (!syncDone ? 'Loading games…' : 'No games yet. Add one in Admin or Manual Code.');
   }
 
-  var linkStatus = {};
+  var linkStatus = {}; // game id -> 'ok' | 'bad'
 
   function renderManage() {
     $('adminLock').hidden = adminUnlocked;
@@ -1562,6 +1568,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     navigate('play', g.id);
   }
 
+  // Tracks AudioContexts created by pasted-code games so the Mute button can suspend them.
   var TRACKER = '<script>(function(){try{var w=window;w.__ctxs=[];["AudioContext","webkitAudioContext"].forEach(function(n){var O=w[n];if(!O)return;var P=function(){var c=new (Function.prototype.bind.apply(O,[null].concat([].slice.call(arguments))))();w.__ctxs.push(c);return c;};P.prototype=O.prototype;w[n]=P;});}catch(e){}})();<\/script>';
   function withTracker(code) {
     var m = /<head[^>]*>/i.exec(code) || /<html[^>]*>/i.exec(code);
@@ -1673,6 +1680,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   $('admSearch').addEventListener('input', filterGames);
   new MutationObserver(filterGames).observe($('manage'), { childList: true });
 
+  // While a game is running, admin opens beside it. The real admin section is moved, not copied.
   var admBody = $('adminPanel').closest('.section');
   function openAdminSide() {
     $('closeChatDrawerBtn').click();
@@ -1687,6 +1695,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     var drawer = $('adminDrawer');
     drawer.classList.remove('open');
     clearTimeout(admTimer);
+    // Wait for the slide-out before moving the content back to the Admin page.
     var putBack = function () { if (drawer.contains(admBody)) $('v-admin').appendChild(admBody); };
     if (instant === true) putBack(); else admTimer = setTimeout(putBack, 250);
   }
@@ -1775,6 +1784,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     navigate(trigger.dataset.v);
   });
 
+  // Community Chat Drawer toggles & live sync
   $('openChatDrawerBtn').addEventListener('click', function() {
     $('chatDrawer').classList.add('open');
     fetchCommunityChat();
@@ -1790,6 +1800,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     }
   });
 
+  // --- chat link check (client side; /api/chat enforces the same rule, no censoring) ---
   var LINK_RE = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|gg|ly|me|xyz|co|ru|tk)\b/i;
   var lastChatSent = 0;
 
@@ -1960,6 +1971,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     $('cMsg').textContent = 'Saved ' + name + ' to your Library.';
   });
 
+  // ---------- AI chat (Gemini, called straight from the browser) ----------
+  // This key is public: anyone who views the page source can copy it.
   var GEMINI_KEY = 'PASTE_YOUR_KEY_HERE';
   var GEMINI_MODEL = 'gemini-3.5-flash-lite';
   var aiHistory = [];
@@ -2018,6 +2031,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     chatBox.scrollTop = chatBox.scrollHeight;
   });
 
+  // ---------- Settings ----------
   var ACCENTS = {
     blue: ['#4aa8ff', '#1769c9'], green: ['#3ddc84', '#0d8a45'], purple: ['#a78bfa', '#6d3fd6'],
     pink: ['#ff6fb1', '#c4186b'], orange: ['#ffa94d', '#c46200']
@@ -2026,6 +2040,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var capturingKey = false;
 
+  // Used by the games.de Flip 3D panel to fill a page before previewing it.
   window.gdePrepare = function (v) {
     if (v === 'home') renderHome();
     else if (v === 'library') renderLibrary();
@@ -2043,6 +2058,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     root.style.setProperty('--tile-w', TILE_W[st.tileSize] || TILE_W.m);
     root.classList.toggle('no-badges', !st.showBadges);
     root.classList.toggle('no-visits', !st.showVisits);
+
   }
 
   function keyLabel(k) { return k === ' ' ? 'Space' : k; }
@@ -2060,6 +2076,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     syncPicker();
   }
 
+  // ---------- Accent color picker ----------
   var cp = $('cp'), cpSv = cp.querySelector('.cp-sv'), cpHue = cp.querySelector('.cp-hue'), cpHex = cp.querySelector('.cp-hex');
   var hsv = { h: 217, s: .73, v: .96 }, cpColor = '';
 
@@ -2097,6 +2114,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (document.activeElement !== cpHex) cpHex.value = hex;
   }
 
+  // Show whatever color is active, including preset accents.
   function syncPicker() {
     var hex = getComputedStyle(document.documentElement).getPropertyValue('--lcd').trim().toLowerCase();
     if (hex !== cpColor) { cpColor = hex; hsv = hexToHsv(hex); }
@@ -2202,6 +2220,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     location.reload();
   });
 
+  // ---------- Random game + keyboard shortcuts ----------
   function randomGame() {
     var all = lib();
     if (!all.length) return;
@@ -2220,6 +2239,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     else if (e.key === 'Escape' && $('v-play').classList.contains('on')) navigate('library');
   });
 
+  // ---------- Mute (pasted-code games only) ----------
   $('btnMute').addEventListener('click', function () {
     var f = $('frame');
     if (!f) return;
@@ -2232,10 +2252,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     this.textContent = muted ? '🔇 Unmute' : '🔊 Mute';
   });
 
+  // ---------- Game requests ----------
   $('reqForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var msg = $('reqMsg');
-    if ($('rWebsite').value) return;
+    if ($('rWebsite').value) return; // honeypot: bots fill this in
     var last = 0;
     try { last = +localStorage.getItem(K + '-lastreq') || 0; } catch (x) {}
     if (Date.now() - last < 60000) { msg.className = 'msg err'; msg.textContent = 'Please wait a minute before sending another request.'; return; }
@@ -2306,6 +2327,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   }
   $('btnLoadReqs').addEventListener('click', loadRequests);
 
+  // ---------- Chat moderation (admin) ----------
   $('btnLoadChat').addEventListener('click', function () {
     if (!adminUnlocked) return;
     var box = $('modList');
@@ -2334,6 +2356,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     }).catch(function () { $('modMsg').className = 'msg err'; $('modMsg').textContent = 'Could not load messages.'; });
   });
 
+  // ---------- Bulk import ----------
   $('bulkForm').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!adminUnlocked) return;
@@ -2361,6 +2384,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (added) $('bulkText').value = '';
   });
 
+  // ---------- Link checker ----------
   $('btnCheckLinks').addEventListener('click', function () {
     var list = S.games.filter(function (g) { return g.type === 'url'; });
     if (!list.length) return;
@@ -2393,6 +2417,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     for (var i = 0; i < 4; i++) next();
   });
 
+  // ---------- Backup export / import ----------
   $('btnExport').addEventListener('click', function () {
     var data = {
       app: 'games.de', version: 1, exported: new Date().toISOString(),
@@ -2453,6 +2478,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     reader.readAsText(file);
   });
 
+  // ---------- Accounts (username + password, stored on the server: /api/account) ----------
   var ACCOUNT_URL = '/api/account';
   var USER_RE = /^[a-z0-9_]{3,20}$/;
   var oneOf = function (list) { return function (v) { return list.indexOf(v) !== -1; }; };
@@ -2465,6 +2491,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     panicUrl: function (v) { return typeof v === 'string' && !!cleanUrl(v); }
   };
 
+  // What an account stores: settings, favorites, play counts, recents.
   function snapshot() {
     var plays = {};
     Object.keys(S.plays).sort(function (a, b) { return S.plays[b] - S.plays[a]; }).slice(0, 300)
@@ -2493,6 +2520,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     syncSettingsUI();
   }
 
+  // The browser derives a key from the password, so the real password never leaves this device.
   function deriveKey(username, password) {
     var enc = new TextEncoder();
     return crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']).then(function (k) {
@@ -2520,7 +2548,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     }).then(function (res) { return res.json(); }).then(function (r) {
       if (r && r.expired) { sessionExpired(); return; }
       if (r && r.ok) { S.acctSnap = snap; S.acctDirty = false; persist(); }
-    }).catch(function () {});
+    }).catch(function () { /* stays dirty; retried on the next change */ });
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && S.account && S.acctDirty) pushAccount();
@@ -2616,7 +2644,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         S.acctSnap = mode === 'register' ? JSON.stringify(snapshot()) : '';
         S.acctDirty = false;
         persist();
-        if (mode === 'login') pushAccount();
+        if (mode === 'login') pushAccount(); // account has no saved profile yet: upload this device's
       }
       hideLogin();
       renderHome();
@@ -2646,6 +2674,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           body: JSON.stringify({ action: 'logout', token: tok }), keepalive: true
         }).catch(function () {});
       }
+      // Clear the personal data so the next person on this device doesn't inherit it.
       S.account = null;
       S.acctDirty = false;
       S.acctSnap = '';
@@ -2669,6 +2698,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (S.account) navigate('settings'); else showLogin();
   });
 
+  // ---------- Backup library simulation (admin + editor) ----------
   $('simBackup').addEventListener('change', function () {
     simBackup = this.checked;
     renderLibrary();
@@ -2679,12 +2709,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     if (playing) mountPlayer();
   });
 
+  // Remove the animation once it finishes so tiles don't keep extra layers around
   ['recent', 'libGrid', 'favGrid', 'topGrid', 'newGrid'].forEach(function (id) {
     $(id).addEventListener('animationend', function (e) {
       if (e.target.classList) e.target.classList.remove('fade');
     });
   });
 
+  // Debounce search so fast typing doesn't re-render (and re-animate) on every keystroke
   var filterTimer = null;
   $('filter').addEventListener('input', function () {
     clearTimeout(filterTimer);
@@ -2767,6 +2799,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   const cfg = () => Object.assign({ flipPreview: true, flipSpeed: 100, flipOpen: 350, flipTilt: 28, flipSpacing: 100, flipSize: 100, flipDepth: 100, flipBlur: 12 }, window.gdeFlipSettings);
 
+  // A scaled copy of each page. The shadow root keeps duplicate IDs away from the real page.
   function snapshot() {
     const on = cfg().flipPreview;
     const css = [...document.querySelectorAll('style')].map((e) => e.textContent).join('\n');
@@ -2798,6 +2831,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     });
   }
 
+  // Same numbers as the mod's Flip3D layout: the stack recedes up and to the left.
   function draw() {
     const W = root.clientWidth, H = root.clientHeight;
     const narrow = W < 700;
@@ -2815,7 +2849,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         p.y -= rel * H * .04 * density;
         p.z = rel * W * .07 * density * deep;
         p.b = 1 - Math.min(rel * .07, .55);
-      } else {
+      } else {            // Front card flies past the viewer and fades.
         p.x -= rel * W * .22;
         p.y -= rel * H * .1;
         p.z = rel * W * .95 * .45;
@@ -2828,7 +2862,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       if (page) page.style.transform = `scale(${w / W})`;
       let rel = mod(i - scroll);
       let p;
-      if (rel > N - 1) {
+      if (rel > N - 1) {     // Wrapping: leave the front, then reappear at the back.
         const leaving = rel - N;
         if (leaving > -.5) p = place(leaving);
         else { p = place(rel); p.o = -leaving; }
@@ -2846,6 +2880,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   function frame(now) {
     const dt = Math.min((now - last) / 1000, .05);
     last = now;
+    // Critically damped spring, as in the mod.
     const omega = 15 * cfg().flipSpeed / 100;
     for (let left = dt; left > 0; left -= 1 / 480) {
       const s = Math.min(left, 1 / 480);
@@ -2925,7 +2960,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   document.addEventListener('keydown', (e) => {
     if (!opening || e.ctrlKey || e.metaKey || e.altKey) return;
-    e.stopImmediatePropagation();
+    e.stopImmediatePropagation();   // Keeps site hotkeys quiet while open.
     if (e.key === 'Escape') { e.preventDefault(); closePanel(); return; }
     if (e.target === closeBtn && (e.key === 'Enter' || e.key === ' ')) return;
     const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Tab: e.shiftKey ? -1 : 1 }[e.key];
@@ -2937,7 +2972,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 })();
 </script>
 
-<!-- MagicBento (plain JS version) -->
+<!-- MagicBento (plain JS version). Paste this whole block just above </body>. -->
 <style>
   .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 12px;
     max-width: 1200px; margin: 0 auto; padding: 1.5rem 1.25rem 0; width: 100%; }
@@ -2951,6 +2986,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .bento .big b { font-size: 1.6rem; }
 
   .mb, .tile { position: relative; }
+  /* ::before = light inside the card, ::after = glowing edge */
   .mb::before, .mb::after, .tile::before, .tile::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .25s; }
   .mb::before, .tile::before {
@@ -2970,43 +3006,43 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 <script>
 (() => {
   const init = () => {
-    const hero = document.querySelector('#v-home .hero');
-    if (!hero) return console.warn('MagicBento: paste this into index.html, just above </body>.');
-    const bento = document.createElement('div');
-    bento.className = 'bento';
-    bento.innerHTML = `
-      <a class="mb big" href="#library" data-v="library"><i>🎮</i><b>Game library</b><small>Browse and filter every game</small></a>
-      <button type="button" class="mb" data-press="btnRandom"><i>🎲</i><b>Random</b><small>Play something now</small></button>
-      <a class="mb" href="#chat" data-v="chat"><i>💬</i><b>AI chat</b><small>Get a recommendation</small></a>
-      <button type="button" class="mb" data-press="openChatDrawerBtn"><i>🗨️</i><b>Community</b><small>Talk in #general</small></button>
-      <a class="mb" href="#code" data-v="code"><i>💻</i><b>Manual code</b><small>Paste an HTML game</small></a>`;
-    hero.after(bento);
-    bento.querySelectorAll('[data-press]').forEach((b) =>
-      b.addEventListener('click', () => document.getElementById(b.dataset.press).click()));
+  const hero = document.querySelector('#v-home .hero');
+  if (!hero) return console.warn('MagicBento: paste this into index.html, just above </body>.');
+  const bento = document.createElement('div');
+  bento.className = 'bento';
+  bento.innerHTML = `
+    <a class="mb big" href="#library" data-v="library"><i>🎮</i><b>Game library</b><small>Browse and filter every game</small></a>
+    <button type="button" class="mb" data-press="btnRandom"><i>🎲</i><b>Random</b><small>Play something now</small></button>
+    <a class="mb" href="#chat" data-v="chat"><i>💬</i><b>AI chat</b><small>Get a recommendation</small></a>
+    <button type="button" class="mb" data-press="openChatDrawerBtn"><i>🗨️</i><b>Community</b><small>Talk in #general</small></button>
+    <a class="mb" href="#code" data-v="code"><i>💻</i><b>Manual code</b><small>Paste an HTML game</small></a>`;
+  hero.after(bento);
+  bento.querySelectorAll('[data-press]').forEach((b) =>
+    b.addEventListener('click', () => document.getElementById(b.dataset.press).click()));
 
-    let x = 0, y = 0, queued = false;
-    function paint() {
-      queued = false;
-      document.querySelectorAll('.view.on .mb, .view.on .tile').forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const near = x > r.left - 150 && x < r.right + 150 && y > r.top - 150 && y < r.bottom + 150;
-        el.classList.toggle('near', near);
-        if (near) {
-          el.style.setProperty('--mx', (x - r.left) + 'px');
-          el.style.setProperty('--my', (y - r.top) + 'px');
-        }
-      });
-    }
-    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
-    addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; x = e.clientX; y = e.clientY; queue(); }, { passive: true });
-    addEventListener('scroll', queue, { passive: true });
-    document.documentElement.addEventListener('pointerleave', () => { x = y = -9999; queue(); });
+  // Cursor light, shared by the bento cards and every game tile.
+  let x = 0, y = 0, queued = false;
+  function paint() {
+    queued = false;
+    document.querySelectorAll('.view.on .mb, .view.on .tile').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const near = x > r.left - 150 && x < r.right + 150 && y > r.top - 150 && y < r.bottom + 150;
+      el.classList.toggle('near', near);
+      if (near) {
+        el.style.setProperty('--mx', (x - r.left) + 'px');
+        el.style.setProperty('--my', (y - r.top) + 'px');
+      }
+    });
+  }
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; x = e.clientX; y = e.clientY; queue(); }, { passive: true });
+  addEventListener('scroll', queue, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { x = y = -9999; queue(); });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
 </script>
-
 <!-- TargetCursor (plain JS version) -->
 <style>
   .tc { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; mix-blend-mode: difference; opacity: 0; transition: opacity .15s; }
@@ -3031,13 +3067,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     const corners = root.querySelectorAll('i'), dot = root.querySelector('b'), label = root.querySelector('span');
     const Q = Math.PI / 2;
     let px = 0, py = 0, inside = false, down = false, target = null, lockAngle = 0, radius = 0;
+    let moved = true, asleep = false, checked = 0, under = null;
     let x = 0, y = 0, w = 18, h = 18, a = 0, press = 1, last = performance.now();
 
     addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       if (!inside) { x = e.clientX; y = e.clientY; }
-      px = e.clientX; py = e.clientY; inside = true;
+      px = e.clientX; py = e.clientY; inside = true; moved = true;
+      if (asleep) { asleep = false; last = performance.now(); requestAnimationFrame(frame); }
     }, { passive: true });
+    addEventListener('scroll', () => { moved = true; }, { passive: true, capture: true });
+    addEventListener('pointerout', (e) => { if (e.relatedTarget && e.relatedTarget.tagName === 'IFRAME') inside = false; });
     addEventListener('pointerdown', () => { down = true; });
     addEventListener('pointerup', () => { down = false; });
     const leave = () => { inside = down = false; };
@@ -3047,12 +3087,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     function frame(now) {
       const dt = Math.min((now - last) / 1000, .05);
       last = now;
-      const under = inside ? document.elementFromPoint(px, py) : null;
-      const enabled = (window.gdeFlipSettings || {}).customCursor !== false;
+      if (!inside) under = null;
+      else if (moved || now - checked > 200) { under = document.elementFromPoint(px, py); moved = false; checked = now; }
+      // Games run in iframes, which the page cannot track, so step aside there.
+      const enabled = (window.gdeFlipSettings || {}).customCursor !== false; // Settings > Appearance
       const show = enabled && !!under && under.tagName !== 'IFRAME';
       root.style.opacity = show ? 1 : 0;
       document.documentElement.classList.toggle('tc-on', show);
-      const next = show ? under.closest(TARGETS) : null;
+      if (!show) { asleep = true; return; }
+      const next = under.closest(TARGETS);
       if (next !== target) {
         target = next;
         if (target) {
@@ -3070,7 +3113,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         if (Math.abs(Math.round(lockAngle / Q)) % 2) [gw, gh] = [gh, gw];
         r = Math.min(radius + 6, 12);
         a += (lockAngle - a) * k;
-      } else if (!still) a += dt * Math.PI;
+      } else if (!still) a += dt * Math.PI; // one turn every 2 seconds
       const follow = target ? k : 1 - Math.exp(-dt * 45);
       x += (gx - x) * follow; y += (gy - y) * follow;
       w += (gw - w) * k; h += (gh - h) * k;
@@ -3096,24 +3139,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   else init();
 })();
 </script>
-
 <!-- NeonLogo from React Bits, ported to plain JS (text only) -->
 <style>
   .cp { max-width: 760px; margin: .5rem 0 1rem; display: grid; grid-template-columns: minmax(260px, 1.15fr) minmax(240px, 1fr); gap: .6rem .9rem; align-items: start; }
-  .cp-main { display: grid; gap: .6rem; min-width: 0; }
-  .cp-side { display: grid; gap: .5rem; min-width: 0; }
+  .cp-main, .cp-side { display: grid; gap: .6rem; min-width: 0; }
+  @media (max-width: 640px) { .cp { grid-template-columns: 1fr; } }
   .cp-top { display: grid; grid-template-columns: 1fr 2fr; height: 150px; }
   .cp-sv { position: relative; cursor: crosshair; touch-action: none; background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, hsl(var(--hue, 217) 100% 50%)); }
   .cp-sv i { position: absolute; width: 14px; height: 14px; margin: -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 2px #000; }
   .cp-hue { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
-  .cp label { display: grid; gap: .2rem; font-size: .8rem; border: 1px solid var(--edge); border-radius: 6px; padding: .35rem .6rem; background: var(--card); }
-  .cp label span { display: flex; align-items: center; gap: .5rem; }
+  .cp label { display: grid; gap: .2rem; font-size: .8rem; border: 1px solid var(--edge); border-radius: 6px; padding: .35rem .6rem; }
+  .cp label span { display: flex; gap: .5rem; }
   .cp-hex { flex: 1; min-width: 0; background: transparent; color: inherit; border: 0; font: inherit; }
-  .cp-copy { background: var(--panel); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; padding: .25rem .6rem; font-size: .8rem; }
   .cp-vals { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-  @media (max-width: 640px) {
-    .cp { grid-template-columns: 1fr; }
-  }
   @media (max-width: 1150px) {
     nav { gap: .35rem; padding-left: .6rem; padding-right: .6rem; }
     nav a.tab, nav .ghost { padding-left: .55rem; padding-right: .55rem; }
@@ -3132,7 +3170,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   if (!box) return;
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
-  if (!gl) return;
+  if (!gl) return; // the plain text stays
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const smooth = (v) => v * v * (3 - 2 * v);
 
@@ -3198,29 +3236,31 @@ void main() {
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((p) => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
     return t;
   };
-  texture(0); texture(1);
+  texture(0); texture(1); // field, palette
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const FLOOR = 34;
   function syncPalette() {
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--lcd').trim();
-    const stops = [/^#[0-9a-f]{6}$/i.test(accent) ? accent : S.colors[0], S.colors[1]].map(rgb), table = new Uint8Array(1024);
-    for (let i = FLOOR; i < 256; i++) {
-      const x = ((i - FLOOR) / (255 - FLOOR)) * (stops.length - 1);
-      const k = Math.min(stops.length - 2, Math.floor(x));
-      for (let c = 0; c < 3; c++) table[i * 4 + c] = Math.round(stops[k][c] + (stops[k + 1][c] - stops[k][c]) * (x - k));
-      table[i * 4 + 3] = Math.round(255 * clamp((i - FLOOR) / 26, 0, 1));
-    }
-    gl.activeTexture(gl.TEXTURE1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, table);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--lcd').trim();
+  const stops = [/^#[0-9a-f]{6}$/i.test(accent) ? accent : S.colors[0], S.colors[1]].map(rgb), table = new Uint8Array(1024);
+  for (let i = FLOOR; i < 256; i++) {
+    const x = ((i - FLOOR) / (255 - FLOOR)) * (stops.length - 1);
+    const k = Math.min(stops.length - 2, Math.floor(x));
+    for (let c = 0; c < 3; c++) table[i * 4 + c] = Math.round(stops[k][c] + (stops[k + 1][c] - stops[k][c]) * (x - k));
+    table[i * 4 + 3] = Math.round(255 * clamp((i - FLOOR) / 26, 0, 1));
+  }
+  gl.activeTexture(gl.TEXTURE1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, table);
   }
   syncPalette();
   gl.uniform1i(U.uField, 0);
   gl.uniform1i(U.uPalette, 1);
+  // Resting color follows the nav text, so it stays readable in light and dark themes.
   function syncBase() {
     const c = getComputedStyle(box).color.match(/[\d.]+/g).slice(0, 3);
     gl.uniform3fv(U.uBase, c.map((v) => v / 255));
   }
 
+  // Typical stroke thickness of the lettering, from a distance transform.
   function strokeWidth(paint, width, height, longest) {
     const scale = Math.min(1, 220 / longest);
     const w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
@@ -3229,6 +3269,7 @@ void main() {
     paint(c, 0);
     const data = c.getImageData(0, 0, w, h).data, far = 1e6, d2 = Math.SQRT2;
     const dist = new Float32Array(w * h).map((_, i) => (data[i * 4 + 3] > 127 ? far : 0));
+    // one sweep forward, one backward
     [1, -1].forEach((dir) => {
       for (let n = 0; n < w * h; n++) {
         const i = dir > 0 ? n : w * h - 1 - n;
@@ -3249,11 +3290,13 @@ void main() {
 
   let W = 1, H = 1, ratio = 1, unit = 1, bw = 0, bh = 0;
 
+  // Draws the blurred lettering that the shader thresholds.
   function buildField() {
     const width = canvas.width, height = canvas.height;
     const field = Object.assign(document.createElement('canvas'), { width, height });
     const c = field.getContext('2d', { willReadFrequently: true });
     c.fillStyle = '#000'; c.fillRect(0, 0, width, height);
+    // Same font, size and spacing as the original text logo.
     const css = getComputedStyle(box), px = parseFloat(css.fontSize) * ratio;
     const setFont = (t) => {
       t.font = `${css.fontWeight} ${px}px ${css.fontFamily}`;
@@ -3270,7 +3313,7 @@ void main() {
     const stroke = strokeWidth(paint, width, height, Math.max(bw, bh, 1));
     const offset = width * 3 + 64;
     c.shadowColor = '#fff';
-    c.shadowBlur = (6 + S.softness * 16) * (stroke > 0 ? Math.min(unit, stroke / 17) : unit) * 0.35;
+    c.shadowBlur = (6 + S.softness * 16) * (stroke > 0 ? Math.min(unit, stroke / 17) : unit) * 0.35; // less blur so small letters stay separate
     c.shadowOffsetX = offset;
     paint(c, offset); paint(c, offset);
     const data = c.getImageData(0, 0, width, height).data;
@@ -3312,6 +3355,7 @@ void main() {
   function frame(now) {
     raf = 0;
     if (!visible || document.hidden) return;
+    if (!pointer.inside && !flare && last && now - last < 32) return wake();
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
     grow = Math.min(1, grow + dt / 0.9);
@@ -3368,9 +3412,9 @@ void main() {
   document.fonts?.ready.then(resize);
 })();
 </script>
-
 <!-- Animated backgrounds and 3D tile tilt -->
 <style>
+  body:has(#v-play.on) :is(#bgFx, #rbBg, nav, #v-home) { display: none !important; }
   #bgFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
   .tile.tilting .art::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(circle at var(--sx) var(--sy), rgba(255,255,255,.35), transparent 60%); }
@@ -3385,26 +3429,32 @@ void main() {
   let W = 0, H = 0, mouse = null, dots = [], last = 0;
 
   function resize() {
-    const d = Math.min(devicePixelRatio || 1, 2);
+    const d = 1;
     W = innerWidth; H = innerHeight;
     cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
     dots = Array.from({ length: Math.min(130, Math.round(W * H / 11000)) }, () => ({
       x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * 18, vy: (Math.random() - .5) * 18, r: Math.random() * 1.6 + .8 }));
   }
-  const line = (a, b, alpha) => { c.globalAlpha = alpha; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); };
   const dot = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
 
   const effects = {
+    // slow dots that link to the cursor
     dots(dt) {
+      c.globalAlpha = .7; c.beginPath();
       dots.forEach((p) => {
         p.x = (p.x + p.vx * dt + W) % W; p.y = (p.y + p.vy * dt + H) % H;
-        c.globalAlpha = .7; dot(p.x, p.y, p.r);
-        if (mouse) {
-          const d = Math.hypot(p.x - mouse.x, p.y - mouse.y);
-          if (d < 190) line(p, mouse, 1);
-        }
+        c.moveTo(p.x + p.r, p.y); c.arc(p.x, p.y, p.r, 0, 7);
       });
+      c.fill();
+      if (!mouse) return;
+      c.globalAlpha = 1; c.beginPath();
+      dots.forEach((p) => {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        if (dx * dx + dy * dy < 36100) { c.moveTo(p.x, p.y); c.lineTo(mouse.x, mouse.y); }
+      });
+      c.stroke();
     },
+    // falling, twinkling stars
     stars(dt, t) {
       dots.forEach((p) => {
         p.y = (p.y + p.r * 14 * dt) % H;
@@ -3429,14 +3479,20 @@ void main() {
     }
   };
 
+  let color = '', blank = true;
+  const readColor = () => { color = getComputedStyle(document.documentElement).getPropertyValue('--lcd').trim() || '#4aa8ff'; };
+  new MutationObserver(readColor).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
+  readColor();
+
   function frame(now) {
     requestAnimationFrame(frame);
+    if (now - last < 32) return; // about 30 frames a second
     const dt = Math.min(.05, (now - last) / 1000) || 0;
     last = now;
+    const draw = document.querySelector('#v-play.on') ? null : effects[set().bg];
+    if (!draw) { if (!blank) { c.clearRect(0, 0, W, H); blank = true; } return; }
+    blank = false;
     c.clearRect(0, 0, W, H);
-    const draw = effects[set().bg];
-    if (!draw) return;
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--lcd').trim() || '#4aa8ff';
     c.fillStyle = c.strokeStyle = color; c.lineWidth = 1;
     draw(still ? 0 : dt, still ? 0 : now / 1000, color);
   }
@@ -3461,8 +3517,7 @@ void main() {
   requestAnimationFrame(frame);
 })();
 </script>
-
-<!-- React Bits backgrounds: pulls from GitHub raw with ./bg/ fallback -->
+<!-- React Bits backgrounds: runs the original components from bg/Name.jsx -->
 <style>
   #rbBg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
   #rbBg > div { position: relative; width: 100%; height: 100%; overflow: hidden; }
@@ -3471,6 +3526,7 @@ void main() {
 </style>
 <script>
 (() => {
+  // Settings from each component's usage example
   const PROPS = {
     FluxLines: { colors: ['#ffffff', '#ffffff', '#ffffff'], glow: 2, rimWidth: .2, lineWidth: 1, flowDirection: 'down' },
     ShapeWaves: { text: '</>', shapes: 'mixed', cellSize: 10, dotSize: .75, color: '#929292', hoverColor: '#ffffff', backgroundColor: '#000000' },
@@ -3496,7 +3552,6 @@ void main() {
     'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js'
   ];
-  const ESM_DEPS = new Set(['vgpu', 'ogl', 'three']);
   const add = (src) => new Promise((ok, fail) => {
     const el = Object.assign(document.createElement('script'), { src, onload: ok, onerror: () => { el.remove(); fail(new Error('Could not load React.')); } });
     document.head.appendChild(el);
@@ -3506,17 +3561,29 @@ void main() {
   const select = document.getElementById('rbSelect'), note = document.getElementById('rbNote');
   let libs = null, root = null, current = '';
 
-  async function fetchBgSource(name) {
-    const urls = [RAW_BASE + name + '.jsx', './bg/' + name + '.jsx'];
-    let lastStatus = '';
-    for (const url of urls) {
+  async function fetchSource(name) {
+    for (const url of [RAW_BASE + name + '.jsx', './bg/' + name + '.jsx']) {
       try {
-        const res = await fetch(url, { cache: 'no-store' });
-        if (res.ok) return { source: await res.text(), url };
-        lastStatus = String(res.status);
+        const res = await fetch(url, { cache: 'no-cache' }); // revalidates, re-downloads only if changed
+        if (res.ok) return res.text();
       } catch (_) {}
     }
-    throw new Error('Missing file: ' + name + '.jsx' + (lastStatus ? ' (' + lastStatus + ')' : ''));
+    throw new Error('Missing file: ' + name + '.jsx');
+  }
+  const load = async (list) => { for (const src of list) await add(src); };
+
+  // Babel is big and slow, so each file is compiled once and remembered.
+  async function compile(name, source) {
+    const key = 'rbc-' + name;
+    try {
+      const hit = JSON.parse(localStorage.getItem(key));
+      if (hit && hit.source === source) return hit.code;
+    } catch (_) {}
+    if (!window.Babel) await add(CDN[2]);
+    const code = Babel.transform(source.replace(/^\s*import\s+['"][^'"]+\.css['"]\s*;?\s*$/gm, ''),
+      { presets: ['react'], plugins: ['transform-modules-commonjs'] }).code;
+    try { localStorage.setItem(key, JSON.stringify({ source, code })); } catch (_) {}
+    return code;
   }
 
   async function show(name) {
@@ -3524,46 +3591,21 @@ void main() {
     note.textContent = 'Ready';
     if (!PROPS[name]) return;
     try {
-      libs = libs || (async () => { for (const src of CDN) await add(src); })().catch((e) => { libs = null; throw e; });
-      await libs;
-      const { source } = await fetchBgSource(name);
-      let compiledSource = source.replace(/^\s*import\s+['"][^'"]+\.css['"]\s*;?\s*$/gm, '');
-
-      const depNames = new Set();
-      compiledSource.replace(/\bfrom\s+['"]([^.'"][^'"]*)['"]/g, (_, id) => {
-        const pkg = id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0];
-        if (pkg !== 'react' && pkg !== 'react-dom') depNames.add(pkg);
-      });
-
-      const depMap = {};
-      await Promise.all([...depNames].map(async (pkg) => {
-        try {
-          depMap[pkg] = await import('https://esm.sh/' + pkg);
-        } catch (_) {
-          depMap[pkg] = {};
-        }
-      }));
-
-      const code = Babel.transform(compiledSource, {
-        presets: ['react'],
-        plugins: ['transform-modules-commonjs']
-      }).code;
+      libs = libs || load(CDN.slice(0, 2)).catch((e) => { libs = null; throw e; });
+      const [source] = await Promise.all([fetchSource(name), libs]);
+      const code = await compile(name, source);
+      const deps = {};
+      for (const m of source.matchAll(/\bfrom\s+['"]([^.'"][^'"]*)['"]/g)) {
+        if (m[1] !== 'react' && m[1] !== 'react-dom') deps[m[1]] = await import('https://esm.sh/' + m[1]);
+      }
       const mod = { exports: {} };
       new Function('require', 'module', 'exports', 'React', code)(
-        (id) => {
-          if (id === 'react') return React;
-          if (id === 'react-dom') return ReactDOM;
-          const pkg = id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0];
-          return depMap[pkg] || (ESM_DEPS.has(pkg) ? {} : {});
-        },
-        mod,
-        mod.exports,
-        React
-      );
+        (id) => (id === 'react' ? React : id === 'react-dom' ? ReactDOM : deps[id] || {}), mod, mod.exports, React);
       if (name !== current) return;
       root = ReactDOM.createRoot(host);
-      root.render(React.createElement(mod.exports.default, PROPS[name]));
-      note.textContent = 'Loaded ' + name + '.jsx';
+      // render at 1x resolution: up to 4x fewer pixels on sharp screens
+      root.render(React.createElement(mod.exports.default, { ...PROPS[name], dpr: 1, maxDevicePixelRatio: 1 }));
+      note.textContent = 'Loaded ' + name;
     } catch (e) {
       if (name === current) note.textContent = e.message;
     }
