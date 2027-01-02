@@ -1973,32 +1973,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   // ---------- AI chat (Gemini, called straight from the browser) ----------
   // This key is public: anyone who views the page source can copy it.
-  var GEMINI_KEY = 'PASTE_YOUR_KEY_HERE';
-  var GEMINI_MODEL = 'gemini-3.5-flash-lite';
   var aiHistory = [];
 
+  // The Gemini key lives on the server (api/ai.js), never in this page.
   async function askGemini(prompt) {
-    if (GEMINI_KEY.indexOf('PASTE_') === 0) throw new Error('No API key yet. Put it in GEMINI_KEY in index.html.');
-    var turns = aiHistory.concat({ role: 'user', parts: [{ text: prompt }] });
     var names = (S.games || []).slice(0, 300).map(function (g) { return g.name; }).join(', ');
-    var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: 'You are the helper on games.de, a browser game site. Keep answers short, friendly, plain text and suitable for all ages. When recommending games, only use names from this list: ' + names }] },
-        contents: turns,
-        safetySettings: ['HARASSMENT', 'HATE_SPEECH', 'SEXUALLY_EXPLICIT', 'DANGEROUS_CONTENT'].map(function (c) {
-          return { category: 'HARM_CATEGORY_' + c, threshold: 'BLOCK_LOW_AND_ABOVE' };
-        })
-      })
-    });
-    var data = await res.json();
-    if (!res.ok) throw new Error('Gemini error ' + res.status + ': ' + ((data.error && data.error.message) || 'unknown'));
-    var parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-    var text = parts.map(function (p) { return p.thought ? '' : p.text || ''; }).join('').trim();
-    if (!text) throw new Error('No answer came back. Try asking another way.');
-    aiHistory = turns.concat({ role: 'model', parts: [{ text: text }] }).slice(-10);
-    return text;
+    var r = await postScript('/api/ai', { prompt: prompt, history: aiHistory, games: names });
+    aiHistory = aiHistory.concat({ role: 'user', text: prompt }, { role: 'model', text: r.text }).slice(-10);
+    return r.text;
   }
 
   $('chatForm').addEventListener('submit', async function (e) {
